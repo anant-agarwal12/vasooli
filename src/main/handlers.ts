@@ -30,10 +30,19 @@ import {
   saveTemplateBody
 } from './db/reminders'
 import { variableNames } from '../core/templates'
-import { getMode, heldCount, pausedReason, type SchedulerDeps } from './services/scheduler'
+import { getMode, pausedReason, waiting, type SchedulerDeps } from './services/scheduler'
+import {
+  customerMessages,
+  exportName,
+  listMessages,
+  messagesSheet,
+  monthSheet
+} from './services/messages'
+import { getSendingSetup, saveSendingSetup } from './db/sendingSetup'
+import { render, variablesFor } from '../core/templates'
 import { setSetting, audit } from './db/settings'
 import { indiaMinutes } from '../core/dates'
-import type { MessageRow, TestNumber } from '../shared/types'
+import type { TestNumber } from '../shared/types'
 import { autoMatch, FIELDS, type Mapping } from '../core/columns'
 import { indiaDate } from '../core/dates'
 import type { Handlers } from './ipc'
@@ -46,6 +55,14 @@ export type Context = {
   /** Called after anything that may change who gets a reminder today. */
   changed: () => void
   scheduler: SchedulerDeps
+  /** Keys are encrypted by Windows; the window can only save them or see that one is saved. */
+  saveKey: (name: 'fast2sms' | 'meta', value: string) => void
+  hasKey: (name: 'fast2sms' | 'meta') => boolean
+  backups: {
+    list: () => { name: string; size: number; modified: string }[]
+    now: () => void
+    restore: (name: string) => Promise<void>
+  }
   openFile: () => Promise<{ name: string; data: Uint8Array } | null>
   saveFile: (defaultName: string, data: Uint8Array) => Promise<boolean>
 }
@@ -83,7 +100,8 @@ export function makeHandlers(ctx: Context): Handlers {
       paused: pausedReason(db),
       lastRunAt: getSetting(db, 'last_run_date') === today() ? getSetting(db, 'last_run_at') : null,
       sendTime: getReminderSettings(db).sendTime,
-      held: heldCount(ctx.scheduler),
+      waiting: waiting(ctx.scheduler),
+      needsSetup: !getCompany(db).name,
       today_counts: Object.fromEntries(
         (
           db
@@ -95,7 +113,10 @@ export function makeHandlers(ctx: Context): Handlers {
       )
     }),
     'company.get': () => getCompany(db),
-    'company.save': (c) => saveCompany(db, c),
+    'company.save': (c) => {
+      saveCompany(db, c)
+      ctx.changed()
+    },
     'assetTypes.get': () => getAssetTypes(db),
     'assetTypes.save': (list) => saveAssetTypes(db, list),
 
@@ -103,15 +124,7 @@ export function makeHandlers(ctx: Context): Handlers {
     'customers.get': ({ id }) => {
       const customer = getCustomer(db, id)
       if (!customer) throw new Error('Customer not found')
-      const messages = db
-        .prepare(
-          `SELECT m.id, a.customer_id AS customerId, m.recipient_name AS name, m.mobile, m.kind, m.channel,
-                  m.sender_id AS senderId, m.body, m.status, m.error, m.for_date AS forDate,
-                  m.created_at AS createdAt, m.sent_at AS sentAt, m.attempts
-           FROM messages m JOIN agreements a ON a.id = m.agreement_id
-           WHERE a.customer_id = ? ORDER BY m.id DESC LIMIT 50`
-        )
-        .all(id) as MessageRow[]
+      const messages = customerMessages(db, id)
       return {
         today: today(),
         customer,
@@ -194,7 +207,12 @@ export function makeHandlers(ctx: Context): Handlers {
 
     'reminders.get': () => ({
       settings: getReminderSettings(db),
-      templates: getTemplates(db).map(({ kind, channel, body }) => ({ kind, channel, body })),
+      templates: getTemplates(db).map(({ kind, channel, body, providerTemplateId }) => ({
+        kind,
+        channel,
+        body,
+        providerTemplateId
+      })),
       activeCustomers: (
         db
           .prepare(
@@ -209,28 +227,11 @@ export function makeHandlers(ctx: Context): Handlers {
       ctx.changed()
     },
     'reminders.preview': (s) => previewWeek(db, s, today()),
-    'messages.list': ({ date, status, q }) => {
-      const term = q.trim()
-      return db
-        .prepare(
-          `SELECT m.id, a.customer_id AS customerId, m.recipient_name AS name, m.mobile, m.kind, m.channel,
-                  m.sender_id AS senderId, m.body, m.status, m.error, m.for_date AS forDate,
-                  m.created_at AS createdAt, m.sent_at AS sentAt, m.attempts
-           FROM messages m LEFT JOIN agreements a ON a.id = m.agreement_id
-           WHERE (? = '' OR m.for_date = ?) AND (? = '' OR m.status = ?)
-             AND (? = '' OR m.recipient_name LIKE '%' || ? || '%' OR m.mobile LIKE '%' || ? || '%')
-           ORDER BY m.id DESC LIMIT 1000`
-        )
-        .all(
-          date,
-          date,
-          status,
-          status,
-          term,
-          term,
-          term.replace(/\D/g, '') || term
-        ) as MessageRow[]
-    },
+    'messages.list': (f) => listMessages(db, f),
+    'messages.export': (f) =>
+      ctx.saveFile(exportName('messages', today()), messagesSheet(listMessages(db, f))),
+    'month.export': () =>
+      ctx.saveFile(exportName('this-month', today()), monthSheet(thisMonth(db, today()))),
     'messages.retry': ({ id }) => {
       const m = db
         .prepare('SELECT status, for_date AS forDate FROM messages WHERE id = ?')
@@ -296,13 +297,59 @@ export function makeHandlers(ctx: Context): Handlers {
       ctx.changed()
     },
 
-    'templates.save': ({ kind, channel, body }) => {
+    'sending.getSetup': () => ({
+      setup: getSendingSetup(db),
+      keys: { fast2sms: ctx.hasKey('fast2sms'), meta: ctx.hasKey('meta') }
+    }),
+    'sending.saveSetup': (setup) => {
+      saveSendingSetup(db, setup)
+      audit(db, 'sending_setup', `${setup.whatsappProvider} sms:${setup.smsSenderId || '-'}`)
+      ctx.changed()
+    },
+    'sending.saveKey': ({ name, value }) => {
+      ctx.saveKey(name, value)
+      audit(db, 'key_saved', name) // never the key itself
+      ctx.changed()
+    },
+    'sending.test': ({ channel, testNumberId }) => {
+      const t = db
+        .prepare('SELECT name, mobile FROM test_numbers WHERE id = ?')
+        .get(testNumberId) as { name: string; mobile: string } | undefined
+      if (!t) throw new Error('Choose a test number first')
+      const template = getTemplates(db).find((x) => x.kind === 'upcoming' && x.channel === channel)
+      if (!template) throw new Error('The wording for this channel is missing')
+      const vars = variablesFor(
+        'upcoming',
+        {
+          customerName: t.name,
+          vehicleNo: 'TEST',
+          assetType: 'Test',
+          dueDate: today(),
+          amountPaise: 100
+        },
+        getCompany(db)
+      )
+      db.prepare(
+        `INSERT INTO messages (agreement_id, kind, channel, recipient_name, mobile, body, variables, status, for_date)
+         VALUES (NULL, 'test', ?, ?, ?, ?, ?, 'queued', ?)`
+      ).run(channel, t.name, t.mobile, render(template.body, vars), JSON.stringify(vars), today())
+      audit(db, 'test_message', channel)
+      ctx.changed()
+    },
+    'backup.list': () => ctx.backups.list(),
+    'backup.now': () => {
+      ctx.backups.now()
+      ctx.changed()
+    },
+    'backup.restore': ({ name }) => ctx.backups.restore(name),
+
+    'templates.save': ({ kind, channel, body, providerTemplateId }) => {
       if (kind === 'overdue' && channel === 'whatsapp') {
         throw new Error('Overdue reminders never go by WhatsApp')
       }
       const unknown = variableNames(body).filter((v) => !KNOWN_VARIABLES.has(v))
       if (unknown.length) throw new Error(`Unknown word in braces: {${unknown[0]}}`)
-      saveTemplateBody(db, kind, channel, body, variableNames(body).join(','))
+      saveTemplateBody(db, kind, channel, body, variableNames(body).join(','), providerTemplateId)
       ctx.changed()
     }
   }

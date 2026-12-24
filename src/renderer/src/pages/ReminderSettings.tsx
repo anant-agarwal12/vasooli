@@ -211,6 +211,7 @@ function TemplateBox(props: {
 }): React.JSX.Element {
   const { t } = props
   const [body, setBody] = useState(t.body)
+  const [templateId, setTemplateId] = useState(t.providerTemplateId)
   const [msg, setMsg] = useState<string | null>(null)
   const sample = render(
     body,
@@ -230,11 +231,26 @@ function TemplateBox(props: {
     <Field label={`${KIND_LABEL[t.kind]} · ${CHANNEL[t.channel]}`}>
       <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
       <small className="muted">Example: {sample}</small>
+      <span className="inline">
+        <input
+          className="template-id"
+          placeholder={
+            t.channel === 'sms' ? 'DLT template ID (Live only)' : 'Approved template ID or name'
+          }
+          value={templateId}
+          onChange={(e) => setTemplateId(e.target.value)}
+        />
+      </span>
       <span className="actions tight">
-        {body !== t.body && (
+        {(body !== t.body || templateId !== t.providerTemplateId) && (
           <button
             onClick={() =>
-              call('templates.save', { kind: t.kind, channel: t.channel, body })
+              call('templates.save', {
+                kind: t.kind,
+                channel: t.channel,
+                body,
+                providerTemplateId: templateId
+              })
                 .then(() => setMsg('Saved'))
                 .catch((e: Error) => setMsg(e.message))
             }

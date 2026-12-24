@@ -65,11 +65,13 @@ export function saveTemplateBody(
   kind: ReminderKind,
   channel: Channel,
   body: string,
-  order: string
+  order: string,
+  providerTemplateId = ''
 ): void {
   db.prepare(
-    'UPDATE templates SET body = ?, variable_order = ? WHERE company_id = 1 AND kind = ? AND channel = ?'
-  ).run(body, order, kind, channel)
+    `UPDATE templates SET body = ?, variable_order = ?, provider_template_id = ?
+     WHERE company_id = 1 AND kind = ? AND channel = ?`
+  ).run(body, order, providerTemplateId, kind, channel)
 }
 
 /** Facts the message wording needs, for each agreement. */

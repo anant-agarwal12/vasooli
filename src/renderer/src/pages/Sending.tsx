@@ -3,6 +3,7 @@ import { call } from '../api'
 import { ErrorText, Field } from '../ui'
 import { phone, useLoad } from '../util'
 import type { SendMode } from '../../../shared/api'
+import { SendingSetup } from './SendingSetup'
 
 const MODES: { mode: SendMode; title: string; text: string }[] = [
   {
@@ -94,6 +95,15 @@ function TestNumbers(): React.JSX.Element {
   const [name, setName] = useState('')
   const [mobile, setMobile] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [sent, setSent] = useState<string | null>(null)
+  const test = (channel: 'whatsapp' | 'sms', id: number): void => {
+    setError(null)
+    call('sending.test', { channel, testNumberId: id })
+      .then(() =>
+        setSent('Test message added. It goes within a minute, between 8 am and 7 pm. See Messages.')
+      )
+      .catch((e: Error) => setError(e.message))
+  }
   return (
     <section className="card">
       <h2>Test numbers</h2>
@@ -107,7 +117,9 @@ function TestNumbers(): React.JSX.Element {
               <tr key={t.id}>
                 <td>{t.name}</td>
                 <td>{phone(t.mobile)}</td>
-                <td>
+                <td className="actions tight">
+                  <button onClick={() => test('whatsapp', t.id)}>Test WhatsApp</button>
+                  <button onClick={() => test('sms', t.id)}>Test SMS</button>
                   <button className="link" onClick={() => call('testNumbers.remove', { id: t.id })}>
                     Remove
                   </button>
@@ -140,6 +152,7 @@ function TestNumbers(): React.JSX.Element {
           <button type="submit">Add test number</button>
         </div>
       </form>
+      {sent && <p className="muted">{sent}</p>}
       <ErrorText text={error} />
     </section>
   )
@@ -149,6 +162,7 @@ export function Sending(): React.JSX.Element {
   return (
     <>
       <Mode />
+      <SendingSetup />
       <TestNumbers />
     </>
   )

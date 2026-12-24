@@ -54,6 +54,7 @@ export function ThisMonth({ open }: { open: (customerId: number) => void }): Rea
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
+        <button onClick={() => void call('month.export')}>Export to Excel</button>
       </div>
 
       {data.rows.length === 0 && (

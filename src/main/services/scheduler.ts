@@ -1,14 +1,21 @@
 import { tx, type Db } from '../db/connection'
 import { getSetting, setSetting, audit } from '../db/settings'
 import { getCompany } from '../db/company'
-import { getReminderSettings, getTemplates, loadEngine, loadHistory } from '../db/reminders'
+import {
+  getReminderSettings,
+  getTemplate,
+  getTemplates,
+  loadEngine,
+  loadHistory
+} from '../db/reminders'
+import { getSendingSetup } from '../db/sendingSetup'
 import { buildMessage } from './reminders'
 import { cancelQueued } from './payments'
 import { indiaDate, indiaMinutes } from '../../core/dates'
 import { maskMobile } from '../../core/mobile'
 import { planReminders, type Channel, type ReminderKind } from '../../core/reminders'
-import { allowedOn } from '../../core/templates'
-import type { Sender, SendResult } from '../senders/types'
+import { allowedOn, render, variableNames } from '../../core/templates'
+import type { DeliveryStatus, Sender, SendResult } from '../senders/types'
 import type { SendMode } from '../../shared/api'
 
 // The timer and the queue. No Electron here, so it can run under a fake clock in tests.
@@ -22,6 +29,8 @@ export type SchedulerDeps = {
   now: () => Date
   /** Simulate mode must get the simulate sender; null means this channel is not set up. */
   getSender: (mode: SendMode, channel: Channel) => Sender | null
+  /** The sender a message went through, to ask for its result. */
+  senderById?: (id: string) => Sender | null
   log?: (line: string) => void
 }
 
@@ -156,6 +165,9 @@ type Row = {
   installmentIds: string
 }
 
+const SELECT_ROW = `SELECT id, agreement_id AS agreementId, kind, channel, mobile, body, variables,
+  for_date AS forDate, installment_ids AS installmentIds FROM messages`
+
 /** Every check just before a send (M8, M9, M12). Returns why not, or null when the message may go. */
 function blocked(
   deps: SchedulerDeps,
@@ -188,14 +200,15 @@ function blocked(
       .get(m.installmentIds) as { n: number }
     if (paid.n > 0) return { why: 'EMI received', freeMarks: true }
   }
-  if (mode === 'test') {
+  // Test messages go only to the test list, in every mode (N2).
+  if (mode === 'test' || m.kind === 'test') {
     const listed = db.prepare('SELECT 1 FROM test_numbers WHERE mobile = ?').get(m.mobile)
     if (!listed) return { why: 'Not on the test numbers list', freeMarks: false }
   }
   return null
 }
 
-const ORDER = `CASE kind WHEN 'due_today' THEN 0 WHEN 'overdue' THEN 1 WHEN 'upcoming' THEN 2 ELSE 3 END, id`
+const ORDER = `CASE kind WHEN 'test' THEN 0 WHEN 'due_today' THEN 1 WHEN 'overdue' THEN 2 ELSE 3 END, id`
 
 function withTimeout(p: Promise<SendResult>): Promise<SendResult> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -208,8 +221,41 @@ function withTimeout(p: Promise<SendResult>): Promise<SendResult> {
   return Promise.race([p, late]).finally(() => clearTimeout(timer))
 }
 
+/** The provider template and its values, in the order the template's {words} appear. */
+function templateFor(db: Db, m: Row): { templateId: string; values: string[] } {
+  const t = getTemplate(db, m.kind === 'test' ? 'upcoming' : m.kind, m.channel)
+  const vars = JSON.parse(m.variables) as Record<string, string>
+  return {
+    templateId: t?.providerTemplateId ?? '',
+    values: variableNames(t?.body ?? '').map((n) => vars[n] ?? '')
+  }
+}
+
+/** People who got a real WhatsApp message today. */
+function whatsappPeopleToday(db: Db, today: string): Set<string> {
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT mobile FROM messages WHERE channel = 'whatsapp' AND for_date = ?
+       AND sender_id IS NOT NULL AND sender_id <> 'simulate'
+       AND status IN ('sending','sent','delivered','read','failed','check_needed')`
+    )
+    .all(today) as { mobile: string }[]
+  return new Set(rows.map((r) => r.mobile))
+}
+
+/** Why a queued message has to wait, or null. Shown on screen as a warning. */
+function mustWait(deps: SchedulerDeps, m: Row, sender: Sender | null): string | null {
+  if (!sender) return 'not set up'
+  if (sender.needsTemplate && !templateFor(deps.db, m).templateId) return 'no template ID'
+  if (m.channel === 'whatsapp' && !sender.simulated && m.kind !== 'test') {
+    const people = whatsappPeopleToday(deps.db, m.forDate)
+    if (!people.has(m.mobile) && people.size >= getSendingSetup(deps.db).dailyLimit) return 'limit'
+  }
+  return null
+}
+
 /** Sends queued messages one at a time. Every safety check runs again just before each send. */
-export async function processQueue(deps: SchedulerDeps): Promise<void> {
+export async function processQueue(deps: SchedulerDeps, onlyTests = false): Promise<void> {
   const { db } = deps
   const held = new Set<number>()
   for (;;) {
@@ -217,12 +263,10 @@ export async function processQueue(deps: SchedulerDeps): Promise<void> {
     const mode = getMode(db)
     const m = db
       .prepare(
-        `SELECT id, agreement_id AS agreementId, kind, channel, mobile, body, variables, for_date AS forDate,
-                installment_ids AS installmentIds
-         FROM messages WHERE status = 'queued' AND id NOT IN (SELECT value FROM json_each(?))
-         ORDER BY ${ORDER} LIMIT 1`
+        `${SELECT_ROW} WHERE status = 'queued' AND id NOT IN (SELECT value FROM json_each(?))
+         AND (? = 0 OR kind = 'test') ORDER BY ${ORDER} LIMIT 1`
       )
-      .get(JSON.stringify([...held])) as Row | undefined
+      .get(JSON.stringify([...held]), onlyTests ? 1 : 0) as Row | undefined
     if (!m) return
 
     const stop = blocked(deps, m, mode)
@@ -231,8 +275,8 @@ export async function processQueue(deps: SchedulerDeps): Promise<void> {
       continue
     }
     const sender = deps.getSender(mode, m.channel)
-    if (!sender) {
-      held.add(m.id) // stays queued with a warning on screen until a sender is set up or 7 pm
+    if (!sender || mustWait(deps, m, sender)) {
+      held.add(m.id) // stays queued with a warning on screen until it is set up, or 7 pm
       continue
     }
 
@@ -243,7 +287,7 @@ export async function processQueue(deps: SchedulerDeps): Promise<void> {
                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = ? AND status = 'queued'`
       )
-      .run(sender.simulated ? 'simulate' : sender.channel, m.id)
+      .run(sender.id, m.id)
     if (claimed.changes !== 1) continue
 
     let result: SendResult
@@ -255,7 +299,7 @@ export async function processQueue(deps: SchedulerDeps): Promise<void> {
           channel: m.channel,
           mobile: m.mobile,
           body: m.body,
-          variables: JSON.parse(m.variables) as Record<string, string>
+          ...templateFor(db, m)
         })
       )
     } catch (e) {
@@ -289,7 +333,7 @@ function finish(deps: SchedulerDeps, m: Row, r: SendResult, simulated: boolean):
   }
   deps.log?.(`[send] #${m.id} ${m.channel} to ${who}: ${r.kind} (${r.reason})`)
   if (r.kind === 'network') {
-    // The request never left the PC, so it is safe to try again later.
+    // The request never reached the provider, or it said to try later: safe to try again.
     set.run('queued', `Will try again: ${r.reason}`, null, null, m.id)
   } else if (r.kind === 'unknown') {
     // The provider may have accepted it. Never resend by itself.
@@ -301,6 +345,121 @@ function finish(deps: SchedulerDeps, m: Row, r: SendResult, simulated: boolean):
         r.kind === 'auth' ? 'The provider key was refused' : 'The provider balance is empty'
       setSetting(db, 'sending_paused', `${why}. Fix it in Settings, then press Resume sending.`)
       audit(db, 'sending_paused', r.kind)
+    } else if (m.channel === 'whatsapp') {
+      smsBackup(deps, m.id)
+    }
+  }
+}
+
+/**
+ * WhatsApp clearly failed, for example the number has no WhatsApp: send the same reminder by
+ * SMS once (N6). Never for an unclear result, and only when SMS is set up.
+ */
+export function smsBackup(deps: SchedulerDeps, whatsappMessageId: number): boolean {
+  const { db } = deps
+  const m = db.prepare(`${SELECT_ROW} WHERE id = ?`).get(whatsappMessageId) as Row | undefined
+  if (!m || m.channel !== 'whatsapp' || (m.kind !== 'upcoming' && m.kind !== 'due_today'))
+    return false
+  if (m.forDate !== indiaDate(deps.now())) return false // never late
+  if (getReminderSettings(db).channels === 'both') return false // SMS went anyway
+  const mode = getMode(db)
+  if (mode === 'simulate' || !deps.getSender(mode, 'sms')) return false
+  const t = getTemplate(db, m.kind, 'sms')
+  if (!t) return false
+  const already = db
+    .prepare(
+      `SELECT 1 FROM messages WHERE channel = 'sms' AND kind = ? AND for_date = ? AND mobile = ?
+       AND agreement_id IS ? AND installment_ids = ?`
+    )
+    .get(m.kind, m.forDate, m.mobile, m.agreementId, m.installmentIds)
+  if (already) return false
+  const vars = JSON.parse(m.variables) as Record<string, string>
+  tx(db, () => {
+    const name = (
+      db.prepare('SELECT recipient_name AS n FROM messages WHERE id = ?').get(m.id) as { n: string }
+    ).n
+    const id = Number(
+      db
+        .prepare(
+          `INSERT INTO messages (agreement_id, kind, channel, recipient_name, mobile, body, variables, status,
+                                 for_date, installment_ids, error)
+           VALUES (?, ?, 'sms', ?, ?, ?, ?, 'queued', ?, ?, 'SMS backup: WhatsApp failed')`
+        )
+        .run(
+          m.agreementId,
+          m.kind,
+          name,
+          m.mobile,
+          render(t.body, vars),
+          m.variables,
+          m.forDate,
+          m.installmentIds
+        ).lastInsertRowid
+    )
+    db.prepare(
+      `INSERT OR IGNORE INTO reminder_marks (installment_id, kind, occurrence, channel, message_id)
+       SELECT installment_id, kind, occurrence, 'sms', ? FROM reminder_marks WHERE message_id = ?`
+    ).run(id, m.id)
+  })
+  deps.log?.(`[send] #${m.id} WhatsApp failed: SMS backup queued`)
+  return true
+}
+
+/** When to ask for a result: 1 minute, 10 minutes and 1 hour after sending, then next morning (N4). */
+function statusDue(sentAt: string, checks: number, now: Date): boolean {
+  const age = (now.getTime() - new Date(sentAt).getTime()) / 60000
+  if (checks === 0) return age >= 1
+  if (checks === 1) return age >= 10
+  if (checks === 2) return age >= 60
+  if (checks === 3) {
+    return indiaDate(now) > indiaDate(new Date(sentAt)) && indiaMinutes(now) >= WINDOW_START
+  }
+  return false
+}
+
+/** Asks the provider how sent messages did, and updates the log. */
+export async function checkResults(deps: SchedulerDeps): Promise<void> {
+  if (!deps.senderById) return
+  const { db } = deps
+  const rows = db
+    .prepare(
+      `SELECT id, channel, sender_id AS senderId, provider_message_id AS pid, sent_at AS sentAt,
+              status_checks AS checks, status
+       FROM messages WHERE status IN ('sent', 'delivered') AND provider_message_id IS NOT NULL
+       AND sent_at IS NOT NULL AND status_checks < 4 AND sender_id <> 'simulate'`
+    )
+    .all() as {
+    id: number
+    channel: Channel
+    senderId: string
+    pid: string
+    sentAt: string
+    checks: number
+    status: string
+  }[]
+  const rank: Record<string, number> = { sent: 0, delivered: 1, read: 2 }
+  for (const r of rows) {
+    const now = deps.now()
+    if (!statusDue(r.sentAt, r.checks, now)) continue
+    const sender = deps.senderById(r.senderId)
+    let got: DeliveryStatus | null
+    try {
+      got = sender?.fetchStatus ? await sender.fetchStatus(r.pid) : null
+    } catch {
+      got = null
+    }
+    db.prepare('UPDATE messages SET status_checks = status_checks + 1 WHERE id = ?').run(r.id)
+    if (!got || got === r.status) continue
+    if (got === 'failed') {
+      db.prepare(
+        `UPDATE messages SET status = 'failed', error = 'The provider reports it was not delivered',
+                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`
+      ).run(r.id)
+      if (r.channel === 'whatsapp') smsBackup(deps, r.id)
+    } else if (rank[got] > (rank[r.status] ?? 0)) {
+      db.prepare(
+        "UPDATE messages SET status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+      ).run(got, r.id)
     }
   }
 }
@@ -311,11 +470,16 @@ export async function runTick(deps: SchedulerDeps): Promise<void> {
   const now = deps.now()
   const today = indiaDate(now)
   cancelStale(deps)
+  await checkResults(deps)
   if (indiaMinutes(now) >= WINDOW_END) {
     cancelAtCutoff(deps)
     return
   }
-  if (!gateOpen(db, now)) return
+  if (!gateOpen(db, now)) {
+    // Test messages from Settings go between 8 am and 7 pm without waiting for the set time.
+    if (indiaMinutes(now) >= WINDOW_START) await processQueue(deps, true)
+    return
+  }
   if (getSetting(db, 'last_run_date') !== today) {
     planToday(deps)
     setSetting(db, 'last_run_date', today)
@@ -324,19 +488,27 @@ export async function runTick(deps: SchedulerDeps): Promise<void> {
   await processQueue(deps)
 }
 
+export type Waiting = { notSetUp: number; noTemplate: number; overLimit: number }
+
+/** Today's queued messages that cannot go yet, and why. Shown as warnings. */
+export function waiting(deps: SchedulerDeps): Waiting {
+  const mode = getMode(deps.db)
+  const w: Waiting = { notSetUp: 0, noTemplate: 0, overLimit: 0 }
+  const rows = deps.db
+    .prepare(`${SELECT_ROW} WHERE status = 'queued' AND for_date = ?`)
+    .all(indiaDate(deps.now())) as Row[]
+  const senders = new Map<Channel, Sender | null>()
+  for (const m of rows) {
+    if (!senders.has(m.channel)) senders.set(m.channel, deps.getSender(mode, m.channel))
+    const why = mustWait(deps, m, senders.get(m.channel) ?? null)
+    if (why === 'not set up') w.notSetUp++
+    else if (why === 'no template ID') w.noTemplate++
+    else if (why === 'limit') w.overLimit++
+  }
+  return w
+}
+
 /** Messages held because the chosen channel has no sender set up yet in this mode. */
 export function heldCount(deps: SchedulerDeps): number {
-  const mode = getMode(deps.db)
-  const rows = deps.db
-    .prepare("SELECT DISTINCT channel FROM messages WHERE status = 'queued' AND for_date = ?")
-    .all(indiaDate(deps.now())) as { channel: Channel }[]
-  const missing = rows.filter((r) => !deps.getSender(mode, r.channel)).map((r) => r.channel)
-  if (!missing.length) return 0
-  const r = deps.db
-    .prepare(
-      `SELECT count(*) AS n FROM messages WHERE status = 'queued' AND for_date = ?
-       AND channel IN (SELECT value FROM json_each(?))`
-    )
-    .get(indiaDate(deps.now()), JSON.stringify(missing)) as { n: number }
-  return r.n
+  return waiting(deps).notSetUp
 }

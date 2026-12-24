@@ -197,7 +197,10 @@ export const migrations: string[] = [
 
   // 4: every EMI a message is about, as a JSON list. An overdue message covers EMIs that have no
   // mark yet, so marks alone cannot tell which messages a tick must stop.
-  `ALTER TABLE messages ADD COLUMN installment_ids TEXT NOT NULL DEFAULT '[]';`
+  `ALTER TABLE messages ADD COLUMN installment_ids TEXT NOT NULL DEFAULT '[]';`,
+
+  // 5: how many times the provider was asked for this message's result (N4).
+  `ALTER TABLE messages ADD COLUMN status_checks INTEGER NOT NULL DEFAULT 0;`
 ]
 
 export function migrate(db: DatabaseSync): void {

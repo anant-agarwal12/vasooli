@@ -1,5 +1,5 @@
 import { app, shell, BrowserWindow, dialog, Menu, Tray, nativeImage } from 'electron'
-import { readFile, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -9,7 +9,10 @@ import { registerIpc } from './ipc'
 import { makeHandlers } from './handlers'
 import { makeRunner } from './runner'
 import { getMode, pausedReason, recoverOnStart, type SchedulerDeps } from './services/scheduler'
-import { simulateSender } from './senders/simulate'
+import { pickSender, senderById, type SenderContext } from './senders/pick'
+import { getSendingSetup } from './db/sendingSetup'
+import { readKey, saveKey } from './secrets'
+import { backupNow, checkBackup, dailyBackup, listBackups, safeBackupName } from './services/backup'
 import { indiaDate } from '../core/dates'
 
 // Tests and scripts point the app at a throwaway folder so they never touch real data.
@@ -136,13 +139,60 @@ function start(): void {
     )
   }
 
+  const senderContext = (): SenderContext => ({
+    setup: getSendingSetup(db),
+    key: (name) => readKey(db, name),
+    fetch: globalThis.fetch
+  })
   const deps = (): SchedulerDeps => ({
     db,
     now: () => new Date(),
-    // Phase 4: only Simulate can send. Real WhatsApp and SMS senders come in Phases 5 and 6.
-    getSender: (mode, channel) => (mode === 'simulate' ? simulateSender(channel) : null),
+    getSender: (mode, channel) => pickSender(mode, channel, senderContext()),
+    senderById: (id) => senderById(id, senderContext()),
     log: (line) => console.log(line)
   })
+  const backupDir = (): string => join(app.getPath('userData'), 'backups')
+  const today = (): string => indiaDate(new Date())
+
+  /** Puts a backup in place of the database and restarts. Sending stays paused until checked. */
+  async function restore(name: string): Promise<void> {
+    if (!safeBackupName(name)) throw new Error('Choose a backup from the list')
+    const from = join(backupDir(), name)
+    checkBackup(from)
+    const r = await dialog.showMessageBox(win!, {
+      type: 'warning',
+      buttons: ['Restore', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      title: 'Restore this backup?',
+      message: `Restore ${name}?`,
+      detail:
+        "Everything entered after this backup is replaced. A copy of the current data is kept first. The app restarts, and sending stays paused until you check today's messages."
+    })
+    if (r.response !== 0) return
+    backupNow(
+      db,
+      backupDir(),
+      `before-restore-${new Date().toISOString().replace(/[:.]/g, '-')}.db`
+    )
+    if (timer) clearInterval(timer)
+    const path = join(app.getPath('userData'), 'vasooli.db')
+    db.close()
+    for (const extra of ['-wal', '-shm']) await rm(path + extra, { force: true })
+    await copyFile(from, path)
+    // The backup does not know about messages sent after it was made, so never send blindly.
+    const restored = openDb(path)
+    setSetting(
+      restored,
+      'sending_paused',
+      `Restored from ${name}. Check today's messages, then resume.`
+    )
+    audit(restored, 'restore', name)
+    restored.close()
+    quitting = true
+    app.relaunch()
+    app.exit(0)
+  }
   let runner: ReturnType<typeof makeRunner>
 
   app.whenReady().then(() => {
@@ -172,6 +222,15 @@ function start(): void {
         previousStart,
         scheduler: d,
         changed: () => runner.changed(),
+        saveKey: (name, value) => saveKey(db, name, value),
+        hasKey: (name) => !!readKey(db, name),
+        backups: {
+          list: () => listBackups(backupDir()),
+          now: () => {
+            backupNow(db, backupDir(), `vasooli-${today()}.db`)
+          },
+          restore
+        },
         openFile: async () => {
           const r = await dialog.showOpenDialog(win!, {
             title: 'Choose the Excel sheet',
@@ -200,7 +259,18 @@ function start(): void {
     tray.on('click', show)
     updateTray()
 
+    const backupDaily = (): void => {
+      try {
+        if (dailyBackup(db, backupDir(), today())) console.log("[backup] made today's copy")
+      } catch (e) {
+        console.log(`[backup] ${(e as Error).message}`)
+      }
+    }
+    backupDaily()
     runner.tick()
-    timer = setInterval(() => runner.tick(), 60_000)
+    timer = setInterval(() => {
+      backupDaily()
+      runner.tick()
+    }, 60_000)
   })
 }

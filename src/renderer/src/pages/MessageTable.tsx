@@ -21,6 +21,13 @@ const KIND = {
   test: 'Test'
 }
 const CHANNEL = { whatsapp: 'WhatsApp', sms: 'SMS' }
+const SENDER: Record<string, string> = {
+  simulate: 'simulated',
+  'fast2sms-sms-q': 'Fast2SMS test route',
+  'fast2sms-sms-dlt': 'Fast2SMS',
+  'fast2sms-whatsapp': 'Fast2SMS',
+  'meta-whatsapp': 'Meta test number'
+}
 
 const time = (iso: string | null): string =>
   iso
@@ -82,7 +89,7 @@ export function MessageTable({
               {CHANNEL[m.channel]}
               <div className="muted small">
                 {KIND[m.kind]}
-                {m.senderId ? ` · ${m.senderId}` : ''}
+                {m.senderId ? ` · ${SENDER[m.senderId] ?? m.senderId}` : ''}
               </div>
             </td>
             <td className="body">{m.body}</td>

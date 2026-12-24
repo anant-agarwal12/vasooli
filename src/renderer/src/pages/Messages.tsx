@@ -49,6 +49,9 @@ export function Messages(): React.JSX.Element {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
+        <button onClick={() => void call('messages.export', { date: shownDate, status, q })}>
+          Export to Excel
+        </button>
       </div>
       <p className="muted small">Entries can never be edited or deleted.</p>
       {rows && rows.length === 0 && <p className="muted">No messages.</p>}

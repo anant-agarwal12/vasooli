@@ -1,4 +1,13 @@
-import { gateOpen, processQueue, replan, runTick, type SchedulerDeps } from './services/scheduler'
+import {
+  gateOpen,
+  processQueue,
+  replan,
+  runTick,
+  WINDOW_END,
+  WINDOW_START,
+  type SchedulerDeps
+} from './services/scheduler'
+import { indiaMinutes } from '../core/dates'
 
 /**
  * Runs the timer and the queue without overlap: a slow send never runs into the next minute's
@@ -36,7 +45,10 @@ export function makeRunner(
         deps.log?.(`[plan] ${(e as Error).message}`)
       }
       after() // refresh the window now, even while a long send run is going
+      const mins = indiaMinutes(deps.now())
       if (gateOpen(deps.db, deps.now())) run(() => processQueue(deps))
+      // Before the set time only test messages go, still between 8 am and 7 pm.
+      else if (mins >= WINDOW_START && mins < WINDOW_END) run(() => processQueue(deps, true))
     }
   }
 }

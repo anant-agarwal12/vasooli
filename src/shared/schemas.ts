@@ -179,5 +179,43 @@ export type ReminderSettingsData = z.output<typeof reminderSettingsSchema>
 export const templateSchema = z.object({
   kind: z.enum(['upcoming', 'due_today', 'overdue']),
   channel: z.enum(['whatsapp', 'sms']),
-  body: text.min(10, 'Message: too short').max(900, 'Message: too long')
+  body: text.min(10, 'Message: too short').max(900, 'Message: too long'),
+  /** The template's ID or name at the provider, once it is approved there. */
+  providerTemplateId: z
+    .string()
+    .trim()
+    .max(100)
+    .refine((s) => /^[\w.-]*$/.test(s), 'Template ID: letters, digits and _ only')
+    .default('')
 })
+
+/** Who sends each channel (N1). Keys are kept apart, in Windows' own encryption. */
+export const sendingSetupSchema = z.object({
+  smsSenderId: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(
+      (s) => s === '' || /^[A-Z]{3,6}$/.test(s),
+      'SMS sender name: 3 to 6 letters, like ROOPAL'
+    ),
+  whatsappProvider: z.enum(['none', 'fast2sms', 'meta']),
+  whatsappPhoneNumberId: z
+    .string()
+    .trim()
+    .refine((s) => s === '' || /^\d{6,20}$/.test(s), 'WhatsApp phone number ID: digits only'),
+  whatsappLanguage: z.string().trim().max(10).default('en'),
+  dailyLimit: z.coerce
+    .number()
+    .int('Daily WhatsApp limit: a whole number')
+    .min(1, 'Daily WhatsApp limit: at least 1')
+    .max(100000)
+})
+export type SendingSetup = z.output<typeof sendingSetupSchema>
+export const DEFAULT_SETUP: SendingSetup = {
+  smsSenderId: '',
+  whatsappProvider: 'none',
+  whatsappPhoneNumberId: '',
+  whatsappLanguage: 'en',
+  dailyLimit: 250
+}

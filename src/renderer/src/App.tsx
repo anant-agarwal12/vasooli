@@ -3,7 +3,7 @@ import { call } from './api'
 import { useLoad } from './util'
 import { Customers } from './pages/Customers'
 import { CustomerPage } from './pages/CustomerPage'
-import { Settings } from './pages/Settings'
+import { CompanyDetails, Settings } from './pages/Settings'
 import { Import } from './pages/Import'
 import { ThisMonth } from './pages/ThisMonth'
 import { Messages } from './pages/Messages'
@@ -39,10 +39,26 @@ function StatusLine({ info, go }: { info: AppInfo; go: (p: Page) => void }): Rea
           <button onClick={() => call('sending.pause', { paused: false })}>Resume sending</button>
         </div>
       )}
-      {info.held > 0 && (
+      {info.waiting.notSetUp > 0 && (
         <div className="banner">
-          {info.held} reminders are waiting: sending in {info.mode === 'test' ? 'Test' : 'Live'}{' '}
-          mode is not set up yet. Switch to Simulate in Settings, or set up the sender.
+          <span>
+            {info.waiting.notSetUp} reminders are waiting: sending is not set up for this mode yet.
+          </span>
+          <button onClick={() => go('Settings')}>Set up sending</button>
+        </div>
+      )}
+      {info.waiting.noTemplate > 0 && (
+        <div className="banner">
+          <span>
+            {info.waiting.noTemplate} reminders are waiting for a template ID under Message wording.
+          </span>
+          <button onClick={() => go('Settings')}>Open settings</button>
+        </div>
+      )}
+      {info.waiting.overLimit > 0 && (
+        <div className="banner">
+          Today&apos;s WhatsApp limit is reached. {info.waiting.overLimit} reminders are not sent
+          today.
         </div>
       )}
       {(c.check_needed ?? 0) + (c.failed ?? 0) > 0 && (
@@ -76,6 +92,18 @@ function App(): React.JSX.Element {
   const openCustomer = (id: number): void => {
     setPage('Customers')
     setCustomerId(id)
+  }
+
+  if (info?.needsSetup) {
+    return (
+      <main className="setup">
+        <h1>Welcome to Vasooli</h1>
+        <p className="muted">
+          Enter your company details to start. You can change them later in Settings.
+        </p>
+        <CompanyDetails />
+      </main>
+    )
   }
 
   let body: React.JSX.Element

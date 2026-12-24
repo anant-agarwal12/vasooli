@@ -6,9 +6,11 @@ import {
   customerSchema,
   mobile,
   reminderSettingsSchema,
+  sendingSetupSchema,
   text,
   templateSchema,
   type ReminderSettingsData,
+  type SendingSetup,
   type AssetType,
   type Company
 } from './schemas'
@@ -85,6 +87,25 @@ export const inputs = {
   'sending.pause': z.object({ paused: z.boolean() }),
   'mode.liveCount': z.void(),
   'mode.set': z.object({ mode: z.enum(['simulate', 'test', 'live']), confirm: z.string().max(20) }),
+  'messages.export': z.object({
+    date: z.string().max(10),
+    status: z.string().max(20),
+    q: z.string().max(100)
+  }),
+  'month.export': z.void(),
+  'sending.getSetup': z.void(),
+  'sending.saveSetup': sendingSetupSchema,
+  'sending.saveKey': z.object({
+    name: z.enum(['fast2sms', 'meta']),
+    value: z.string().trim().max(1000, 'Key: too long')
+  }),
+  'sending.test': z.object({
+    channel: z.enum(['whatsapp', 'sms']),
+    testNumberId: z.number().int()
+  }),
+  'backup.list': z.void(),
+  'backup.now': z.void(),
+  'backup.restore': z.object({ name: z.string().max(100) }),
   'testNumbers.list': z.void(),
   'testNumbers.add': z.object({
     name: text.min(1, 'Name: please fill this in'),
@@ -102,8 +123,10 @@ export type AppInfo = {
   paused: string | null
   lastRunAt: string | null
   sendTime: string
-  /** Messages waiting because no sender is set up for this mode. */
-  held: number
+  /** Today's messages that cannot go yet, and why. */
+  waiting: { notSetUp: number; noTemplate: number; overLimit: number }
+  /** True until the company name is entered (first run). */
+  needsSetup: boolean
   today_counts: Record<string, number>
 }
 
@@ -144,6 +167,15 @@ export type ApiOutputs = {
   'sending.pause': void
   'mode.liveCount': { people: number }
   'mode.set': void
+  'messages.export': boolean
+  'month.export': boolean
+  'sending.getSetup': { setup: SendingSetup; keys: { fast2sms: boolean; meta: boolean } }
+  'sending.saveSetup': void
+  'sending.saveKey': void
+  'sending.test': void
+  'backup.list': { name: string; size: number; modified: string }[]
+  'backup.now': void
+  'backup.restore': void
   'testNumbers.list': TestNumber[]
   'testNumbers.add': void
   'testNumbers.remove': void
@@ -153,6 +185,7 @@ export type TemplateView = {
   kind: 'upcoming' | 'due_today' | 'overdue'
   channel: 'whatsapp' | 'sms'
   body: string
+  providerTemplateId: string
 }
 
 export type Method = keyof typeof inputs

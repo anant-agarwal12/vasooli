@@ -10,7 +10,9 @@ import { getReminderSettings, saveReminderSettings } from '../../src/main/db/rem
 import { createAgreement } from '../../src/main/services/agreements'
 import { tickReceived, undoPayment } from '../../src/main/services/payments'
 import {
+  checkResults,
   heldCount,
+  waiting,
   planToday,
   processQueue,
   recoverOnStart,
@@ -85,6 +87,7 @@ function fakeSender(
 ): Sender & { calls: string[] } {
   const calls: string[] = []
   return {
+    id: 'fake',
     channel: 'whatsapp',
     calls,
     send: async (m) => {
@@ -311,5 +314,133 @@ describe('marks follow what really happened', () => {
     undoPayment(db, paymentId, 'Wrong customer', clock.t)
     replan(deps(null))
     expect(messages(db).map((m) => m.status)).toEqual(['cancelled', 'queued'])
+  })
+})
+
+describe('real sending rules', () => {
+  const ok = (id: string): Sender & { calls: string[] } => {
+    const calls: string[] = []
+    return {
+      id,
+      channel: 'sms',
+      calls,
+      send: async (m) => (calls.push(m.channel), { ok: true, providerMessageId: `p${m.id}` })
+    }
+  }
+
+  it('N6: WhatsApp clearly fails, one SMS follows; an unclear result gets no SMS', async () => {
+    const { db, deps } = setup()
+    setSetting(db, 'mode', 'test')
+    db.prepare("INSERT INTO test_numbers (name, mobile) VALUES ('Me', '919876543210')").run()
+    const sms = ok('sms')
+    const wa = fakeSender({ ok: false, kind: 'bad_number', reason: 'Not on WhatsApp' })
+    const d: SchedulerDeps = { ...deps(), getSender: (_m, ch) => (ch === 'sms' ? sms : wa) }
+    planToday(d)
+    await processQueue(d)
+    await processQueue(d)
+    expect(sms.calls).toEqual(['sms'])
+    expect(db.prepare('SELECT channel, status FROM messages ORDER BY id').all()).toEqual([
+      { channel: 'whatsapp', status: 'failed' },
+      { channel: 'sms', status: 'sent' }
+    ])
+
+    const { db: db2, deps: deps2 } = setup()
+    setSetting(db2, 'mode', 'test')
+    db2.prepare("INSERT INTO test_numbers (name, mobile) VALUES ('Me', '919876543210')").run()
+    const sms2 = ok('sms')
+    const unclear = fakeSender({ ok: false, kind: 'unknown', reason: '?' })
+    const d2: SchedulerDeps = { ...deps2(), getSender: (_m, ch) => (ch === 'sms' ? sms2 : unclear) }
+    planToday(d2)
+    await processQueue(d2)
+    expect(sms2.calls).toEqual([])
+  })
+
+  it('N5: past the WhatsApp daily limit the rest wait, with a count on screen', async () => {
+    const { db, deps } = setup()
+    setSetting(db, 'mode', 'live')
+    setSetting(db, 'sending_setup', JSON.stringify({ dailyLimit: 1 }))
+    const other = insertCustomer(
+      db,
+      customerSchema.parse({ name: 'Other Kumar', mobile: '9876543211' })
+    )
+    createAgreement(
+      db,
+      agreementSchema.parse({
+        customerId: other,
+        assetType: 'Other',
+        emiPaise: '3000',
+        startDate: '2027-01-05',
+        tenureMonths: '6'
+      }),
+      '2027-01-05'
+    )
+    const wa = fakeSender({ ok: true, providerMessageId: 'w' })
+    const d = deps(wa)
+    planToday(d)
+    await processQueue(d)
+    expect(wa.calls).toHaveLength(1)
+    expect(waiting(d).overLimit).toBe(1)
+  })
+
+  it('N2: a test message goes only to a test number, and before the set time', async () => {
+    const { db, clock, deps } = setup()
+    clock.t = ist('2027-02-05 08:30') // reminders are set for 10:00
+    setSetting(db, 'mode', 'live')
+    const s = fakeSender({ ok: true, providerMessageId: 't' })
+    const add = (mobile: string): void => {
+      db.prepare(
+        `INSERT INTO messages (agreement_id, kind, channel, recipient_name, mobile, body, status, for_date)
+         VALUES (NULL, 'test', 'whatsapp', 'Me', ?, 'Test', 'queued', '2027-02-05')`
+      ).run(mobile)
+    }
+    add('919999999999')
+    await runTick(deps(s))
+    expect(s.calls).toEqual([])
+    expect(messages(db)[0]).toMatchObject({
+      status: 'cancelled',
+      error: 'Not on the test numbers list'
+    })
+    db.prepare("INSERT INTO test_numbers (name, mobile) VALUES ('Me', '919999999999')").run()
+    add('919999999999')
+    await runTick(deps(s))
+    expect(s.calls).toEqual(['919999999999'])
+    expect(messages(db).filter((m) => m.kind === 'due_today')).toEqual([]) // reminders still wait for 10:00
+  })
+
+  it('waits for a template ID instead of failing when the provider needs one', async () => {
+    const { db, deps } = setup()
+    setSetting(db, 'mode', 'live')
+    const s = { ...fakeSender({ ok: true, providerMessageId: 'x' }), needsTemplate: true }
+    planToday(deps(s))
+    await processQueue(deps(s))
+    expect(s.calls).toEqual([])
+    expect(waiting(deps(s)).noTemplate).toBe(1)
+    db.prepare("UPDATE templates SET provider_template_id = '42' WHERE kind = 'due_today'").run()
+    await processQueue(deps(s))
+    expect(s.calls).toHaveLength(1)
+  })
+
+  it('N4: asks for results after 1 and 10 minutes and shows delivered', async () => {
+    const { db, clock, deps } = setup()
+    setSetting(db, 'mode', 'live')
+    let asked = 0
+    const s: Sender = {
+      id: 'fast2sms-whatsapp',
+      channel: 'whatsapp',
+      send: async () => ({ ok: true, providerMessageId: 'r1' }),
+      fetchStatus: async () => (++asked === 1 ? null : 'delivered')
+    }
+    const d: SchedulerDeps = { ...deps(s), senderById: () => s }
+    planToday(d)
+    await processQueue(d)
+    clock.t = ist('2027-02-05 14:00') // same minute: too soon
+    await checkResults(d)
+    expect(asked).toBe(0)
+    clock.t = ist('2027-02-05 14:02')
+    await checkResults(d)
+    expect(messages(db)[0].status).toBe('sent')
+    clock.t = ist('2027-02-05 14:12')
+    await checkResults(d)
+    expect(messages(db)[0].status).toBe('delivered')
   })
 })

@@ -6,7 +6,7 @@ import type { AssetType } from '../../../shared/schemas'
 import { ReminderSettings } from './ReminderSettings'
 import { Sending } from './Sending'
 
-function CompanyDetails(): React.JSX.Element {
+export function CompanyDetails(): React.JSX.Element {
   const [v, bind, setV] = useForm({
     name: '',
     phone: '',
@@ -141,6 +141,42 @@ function AssetTypes(): React.JSX.Element {
   )
 }
 
+function Backups(): React.JSX.Element {
+  const [list] = useLoad(() => call('backup.list'), [])
+  const [error, setError] = useState<string | null>(null)
+  const fail = (e: Error): void => setError(e.message)
+  return (
+    <section className="card">
+      <h2>Backup</h2>
+      <p className="muted">A copy is made every day. The last 14 are kept on this PC.</p>
+      {list && list.length > 0 && (
+        <table>
+          <tbody>
+            {list.slice(0, 20).map((b) => (
+              <tr key={b.name}>
+                <td>{b.name}</td>
+                <td className="muted">{Math.ceil(b.size / 1024)} KB</td>
+                <td>
+                  <button
+                    className="link"
+                    onClick={() => call('backup.restore', { name: b.name }).catch(fail)}
+                  >
+                    Restore
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="actions">
+        <button onClick={() => call('backup.now').catch(fail)}>Make a backup now</button>
+      </div>
+      <ErrorText text={error} />
+    </section>
+  )
+}
+
 export function Settings(): React.JSX.Element {
   return (
     <>
@@ -148,6 +184,7 @@ export function Settings(): React.JSX.Element {
       <CompanyDetails />
       <ReminderSettings />
       <AssetTypes />
+      <Backups />
     </>
   )
 }
