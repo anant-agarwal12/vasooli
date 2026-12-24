@@ -485,6 +485,11 @@ main.setup {
 .inline button {
   white-space: nowrap;
 }
+.field .inline {
+  display: flex;
+}
 .inline input[type='password'] {
-  width: 230px;
+  flex: 1;
+  width: auto;
+  min-width: 0;
 }
