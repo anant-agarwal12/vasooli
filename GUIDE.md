@@ -66,7 +66,7 @@ This uses the Fast2SMS test route. It is locked to Test numbers mode and never r
 1. At developers.facebook.com, make an app with **WhatsApp** added.
 2. Under **WhatsApp → API Setup**: note the test number's **Phone number ID**, add your phone as a recipient and verify it, then generate an access token. For a token that lasts, make a system user token in Business Settings.
 3. **Settings → Who sends → WhatsApp**: choose **Meta's free test number**, paste the token, enter the phone number ID, and save.
-4. **Settings → Message wording**: put `hello_world` as the template ID for the two WhatsApp messages, and save. Meta's ready-made template has no blanks to fill.
+4. **Settings → Reminders → Message wording**: put `hello_world` as the template ID for the two WhatsApp messages, and save. Meta's ready-made template has no blanks to fill.
 5. Press **Test WhatsApp** next to your number.
 
 To get the real reminder words on WhatsApp, create templates in WhatsApp Manager with the same wording. Use `{{1}}`, `{{2}}`… in the same order as the `{words}` in the app. Once approved, enter each template's name instead of `hello_world`. Meta does not report delivery without a web server, so these messages stay at "Sent".

@@ -61,9 +61,12 @@ await page.getByRole('button', { name: /^All \d+/ }).click()
 await page.waitForTimeout(300)
 await shot('this-month')
 await page.getByRole('button', { name: 'Settings', exact: true }).click()
+for (const part of ['Sending', 'Company', 'Asset types', 'Backup', 'Reminders']) {
+  await page.getByRole('tab', { name: part }).click()
+  await page.waitForTimeout(400)
+  await shot(`settings-${part.toLowerCase().replace(/\s+/g, '-')}`)
+}
 await page.getByText('Next 7 days with these settings').waitFor()
-await page.waitForTimeout(800)
-await shot('settings-full')
 
 // Tick Kavita's overdue EMIs and check she leaves the 7-day preview
 const before = await page.locator('.preview').innerText()
@@ -76,6 +79,7 @@ for (let i = 0; i < 2; i++) {
 await page.getByRole('button', { name: /^All \d+/ }).click()
 await shot('this-month-ticked')
 await page.getByRole('button', { name: 'Settings', exact: true }).click()
+await page.getByRole('tab', { name: 'Reminders' }).click()
 await page.getByText('Next 7 days with these settings').waitFor()
 await page.waitForTimeout(800)
 const after = await page.locator('.preview').innerText()

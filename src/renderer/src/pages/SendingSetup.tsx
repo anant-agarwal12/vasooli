@@ -83,7 +83,7 @@ export function SendingSetup(): React.JSX.Element | null {
       </div>
       <p className="muted small">
         Test numbers mode needs only the key. Live also needs the sender name and an approved
-        template ID for each SMS under Message wording.
+        template ID for each SMS, set under Reminders.
       </p>
       <h3>WhatsApp</h3>
       <div className="rows">

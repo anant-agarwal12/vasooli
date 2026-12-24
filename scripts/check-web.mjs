@@ -129,6 +129,20 @@ await page.getByRole('button', { name: 'Resume sending' }).first().waitFor(quick
 await page.getByRole('button', { name: 'Resume sending' }).first().click()
 await page.getByRole('button', { name: 'Pause all sending' }).waitFor(quick)
 console.log('settings: pause and resume update at once: true')
+
+// Every page and every Settings tab opens without a page error.
+for (const part of ['Reminders', 'Company', 'Asset types', 'Backup', 'Sending']) {
+  await page.getByRole('tab', { name: part }).click()
+  await page.locator('main .card').first().waitFor(quick)
+}
+for (const p of ['This month', 'Customers', 'Import', 'Messages', 'Settings']) {
+  await page.getByRole('button', { name: p, exact: true }).click()
+  await page.locator('main h1', { hasText: p }).waitFor(quick)
+}
+console.log('every page and settings tab opens: true')
 await page.screenshot({ path: join(process.argv[2] ?? tmpdir(), 'web.png'), fullPage: true })
+await page.setViewportSize({ width: 760, height: 900 })
+await page.getByRole('button', { name: 'This month', exact: true }).click()
+await page.screenshot({ path: join(process.argv[2] ?? tmpdir(), 'web-narrow.png'), fullPage: true })
 await browser.close()
 app.kill()

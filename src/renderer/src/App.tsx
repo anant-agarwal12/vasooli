@@ -50,7 +50,8 @@ function StatusLine({ info, go }: { info: AppInfo; go: (p: Page) => void }): Rea
       {info.waiting.noTemplate > 0 && (
         <div className="banner">
           <span>
-            {info.waiting.noTemplate} reminders are waiting for a template ID under Message wording.
+            {info.waiting.noTemplate} reminders are waiting for a template ID. Add it in Settings,
+            under Reminders.
           </span>
           <button onClick={() => go('Settings')}>Open settings</button>
         </div>
@@ -96,13 +97,23 @@ function App(): React.JSX.Element {
 
   if (info?.needsSetup) {
     return (
-      <main className="setup">
-        <h1>Welcome to Vasooli</h1>
-        <p className="muted">
-          Enter your company details to start. You can change them later in Settings.
-        </p>
-        <CompanyDetails />
-      </main>
+      <div className="shell setup">
+        <header className="side">
+          <p className="wordmark big">
+            Vasooli <span lang="hi">वसूली</span>
+          </p>
+          <p className="lead">
+            EMI reminders that go out on time, and a clear list of who has paid.
+          </p>
+        </header>
+        <main>
+          <h1>Welcome to Vasooli</h1>
+          <p className="muted">
+            Enter your company details to start. You can change them later in Settings.
+          </p>
+          <CompanyDetails />
+        </main>
+      </div>
     )
   }
 
@@ -115,12 +126,19 @@ function App(): React.JSX.Element {
   else body = <ThisMonth open={openCustomer} />
 
   return (
-    <>
-      <header className="top">
-        <strong className="brand">Vasooli</strong>
+    <div className="shell">
+      <header className="side">
+        <p className="wordmark">
+          Vasooli <span lang="hi">वसूली</span>
+        </p>
         <nav>
           {PAGES.map((p) => (
-            <button key={p} className={p === page ? 'tab on' : 'tab'} onClick={() => go(p)}>
+            <button
+              key={p}
+              className={p === page ? 'nav on' : 'nav'}
+              aria-current={p === page ? 'page' : undefined}
+              onClick={() => go(p)}
+            >
               {p}
             </button>
           ))}
@@ -132,11 +150,11 @@ function App(): React.JSX.Element {
         )}
       </header>
       <main>
-        {info && <StatusLine info={info} go={go} />}
         {!customerId && <h1>{page}</h1>}
+        {info && <StatusLine info={info} go={go} />}
         {body}
       </main>
-    </>
+    </div>
   )
 }
 

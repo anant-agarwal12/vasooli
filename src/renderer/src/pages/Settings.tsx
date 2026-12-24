@@ -182,14 +182,34 @@ function Backups(): React.JSX.Element {
   )
 }
 
+const PARTS = {
+  Sending: Sending,
+  Reminders: ReminderSettings,
+  Company: CompanyDetails,
+  'Asset types': AssetTypes,
+  Backup: Backups
+}
+type Part = keyof typeof PARTS
+
 export function Settings(): React.JSX.Element {
+  const [part, setPart] = useState<Part>('Sending')
+  const Shown = PARTS[part]
   return (
     <>
-      <Sending />
-      <CompanyDetails />
-      <ReminderSettings />
-      <AssetTypes />
-      <Backups />
+      <div className="tabs sub" role="tablist">
+        {(Object.keys(PARTS) as Part[]).map((p) => (
+          <button
+            key={p}
+            role="tab"
+            aria-selected={p === part}
+            className={p === part ? 'tab on' : 'tab'}
+            onClick={() => setPart(p)}
+          >
+            {p}
+          </button>
+        ))}
+      </div>
+      <Shown />
     </>
   )
 }
