@@ -1,0 +1,45 @@
+// Opens the built app on a throwaway data folder, runs a few steps and saves screenshots.
+// Usage: node scripts/shot.mjs <out-dir>
+import { _electron as electron } from '@playwright/test'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const out = process.argv[2] ?? 'shots'
+const data = mkdtempSync(join(tmpdir(), 'vasooli-shot-'))
+const app = await electron.launch({ args: ['.'], env: { ...process.env, VASOOLI_USER_DATA: data } })
+const page = await app.firstWindow()
+page.setDefaultTimeout(5000)
+await page.setViewportSize({ width: 1100, height: 760 })
+const shot = (name) => page.screenshot({ path: join(out, `${name}.png`), fullPage: true })
+
+await page.getByRole('button', { name: 'Settings', exact: true }).click()
+await page.getByLabel('Company name').fill('Test Finance')
+await page.getByLabel('Phone shown in messages').fill('98765 00000')
+await page.getByRole('button', { name: 'Save' }).first().click()
+await shot('settings')
+
+await page.getByRole('button', { name: 'Customers', exact: true }).click()
+await page.getByRole('button', { name: 'Add customer' }).click()
+await page.getByLabel('Name').fill('Ramesh Test')
+await page.getByLabel('Mobile', { exact: true }).fill('98765 43210')
+await page.getByRole('button', { name: 'Save' }).click()
+await page.getByRole('button', { name: 'Add agreement' }).click()
+await page.getByLabel('Vehicle number').fill('MH 12 AB 1234')
+await page.getByLabel('Monthly EMI (₹)').fill('5000')
+await page.getByLabel('Start date', { exact: true }).fill('2026-05-05')
+await page.getByLabel('Tenure (months)').fill('12')
+await page.waitForTimeout(600)
+await shot('agreement-form')
+await page.getByRole('button', { name: 'Save' }).click()
+await page.waitForTimeout(300)
+await shot('customer')
+await page.getByRole('button', { name: 'Customers', exact: true }).click()
+await shot('customers')
+for (const name of process.argv.slice(3)) {
+  await page.getByRole('button', { name, exact: true }).first().click()
+  await page.waitForTimeout(300)
+  await shot(name.toLowerCase().replace(/\s+/g, '-'))
+}
+await app.close()
+console.log('screenshots in', out)

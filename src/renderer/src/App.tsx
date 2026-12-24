@@ -1,23 +1,38 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { call } from './api'
-import type { AppInfo } from '../../shared/api'
+import { useLoad } from './util'
+import { Customers } from './pages/Customers'
+import { CustomerPage } from './pages/CustomerPage'
+import { Settings } from './pages/Settings'
 
 const PAGES = ['This month', 'Customers', 'Import', 'Messages', 'Settings'] as const
 type Page = (typeof PAGES)[number]
 
 const MODE_LABEL = {
-  simulate: 'Simulate (nothing is really sent)',
+  simulate: 'Simulate: nothing is really sent',
   test: 'Test numbers only',
   live: 'Live'
 }
 
 function App(): React.JSX.Element {
   const [page, setPage] = useState<Page>('This month')
-  const [info, setInfo] = useState<AppInfo | null>(null)
+  const [customerId, setCustomerId] = useState<number | null>(null)
+  const [info] = useLoad(() => call('app.info'), [])
 
-  useEffect(() => {
-    call('app.info').then(setInfo)
-  }, [])
+  const go = (p: Page): void => {
+    setPage(p)
+    setCustomerId(null)
+  }
+  const openCustomer = (id: number): void => {
+    setPage('Customers')
+    setCustomerId(id)
+  }
+
+  let body: React.JSX.Element
+  if (customerId) body = <CustomerPage id={customerId} back={() => setCustomerId(null)} />
+  else if (page === 'Customers') body = <Customers open={openCustomer} />
+  else if (page === 'Settings') body = <Settings />
+  else body = <p className="muted">Coming soon.</p>
 
   return (
     <>
@@ -25,7 +40,7 @@ function App(): React.JSX.Element {
         <strong className="brand">Vasooli</strong>
         <nav>
           {PAGES.map((p) => (
-            <button key={p} className={p === page ? 'tab on' : 'tab'} onClick={() => setPage(p)}>
+            <button key={p} className={p === page ? 'tab on' : 'tab'} onClick={() => go(p)}>
               {p}
             </button>
           ))}
@@ -33,8 +48,8 @@ function App(): React.JSX.Element {
         {info && <span className={`mode ${info.mode}`}>{MODE_LABEL[info.mode]}</span>}
       </header>
       <main>
-        <h1>{page}</h1>
-        <p className="muted">Coming soon.</p>
+        {!customerId && <h1>{page}</h1>}
+        {body}
       </main>
     </>
   )

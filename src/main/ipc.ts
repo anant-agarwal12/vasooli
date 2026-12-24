@@ -1,16 +1,12 @@
 import { ipcMain } from 'electron'
-import { inputs, type ApiIn, type ApiOut, type ApiResult, type Method } from '../shared/api'
+import { inputs, type ApiParsed, type ApiOut, type ApiResult, type Method } from '../shared/api'
 
-export type Handlers = { [M in Method]: (input: ApiIn<M>) => ApiOut<M> | Promise<ApiOut<M>> }
+export type Handlers = { [M in Method]: (input: ApiParsed<M>) => ApiOut<M> | Promise<ApiOut<M>> }
 
-/** Plain-words message for staff. Zod errors become "Field: problem". */
+/** Plain-words message for staff. Our Zod messages already name the field. */
 function toMessage(e: unknown): string {
   if (e && typeof e === 'object' && 'issues' in e && Array.isArray(e.issues)) {
-    return (e.issues as { path: PropertyKey[]; message: string }[])
-      .map((i) =>
-        i.path.length ? `${String(i.path[i.path.length - 1])}: ${i.message}` : i.message
-      )
-      .join('\n')
+    return (e.issues as { path: PropertyKey[]; message: string }[]).map((i) => i.message).join('\n')
   }
   return e instanceof Error ? e.message : String(e)
 }

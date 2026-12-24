@@ -1,0 +1,68 @@
+import type { EmiStatus, PaymentSource } from '../core/status'
+
+export type CustomerRow = {
+  id: number
+  name: string
+  mobile: string
+  vehicles: string | null
+  agreements: number
+  paused: number
+}
+
+export type Customer = {
+  id: number
+  name: string
+  mobile: string
+  altMobile: string | null
+  address: string
+  notes: string
+  paused: number
+}
+
+export type InstallmentView = {
+  id: number
+  seq: number
+  dueDate: string
+  amountPaise: number
+  status: EmiStatus
+  paymentId: number | null
+  paidSource: PaymentSource | null
+  receivedOn: string | null
+}
+
+export type Agreement = {
+  id: number
+  customerId: number
+  agreementNo: string | null
+  assetType: string
+  vehicleNo: string | null
+  principalPaise: number | null
+  emiPaise: number
+  tenureMonths: number | null
+  startDate: string
+  endDate: string | null
+  dueDay: number | null
+  firstDueDate: string | null
+  needsCheck: number
+  checkReason: string | null
+  duesChecked: number
+  source: 'manual' | 'import'
+}
+
+export type AgreementView = Agreement & { installments: InstallmentView[] }
+
+export type CustomerDetail = {
+  today: string
+  customer: Customer
+  agreements: AgreementView[]
+}
+
+export type SchedulePreview = {
+  needsCheck: boolean
+  reason: string | null
+  count: number
+  firstDueDate: string | null
+  lastDueDate: string | null
+  totalPaise: number
+  dueBeforeToday: number
+}

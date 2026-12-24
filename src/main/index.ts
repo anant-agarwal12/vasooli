@@ -5,9 +5,12 @@ import icon from '../../resources/icon.png?asset'
 import { openDb, type Db } from './db/connection'
 import { getSetting, setSetting } from './db/settings'
 import { registerIpc } from './ipc'
-import type { SendMode } from '../shared/api'
+import { makeHandlers } from './handlers'
 
 let db: Db
+
+// Tests and scripts point the app at a throwaway folder so they never touch real data.
+if (process.env['VASOOLI_USER_DATA']) app.setPath('userData', process.env['VASOOLI_USER_DATA'])
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -48,12 +51,14 @@ app.whenReady().then(() => {
   console.log(`[start] previous start: ${previousStart ?? 'never'}`)
   setSetting(db, 'last_started_at', new Date().toISOString())
 
-  registerIpc({
-    'app.info': () => ({
-      mode: (getSetting(db, 'mode') ?? 'simulate') as SendMode,
-      previousStart
+  registerIpc(
+    makeHandlers({
+      db,
+      now: () => new Date(),
+      previousStart,
+      changed: () => {}
     })
-  })
+  )
 
   createWindow()
 })

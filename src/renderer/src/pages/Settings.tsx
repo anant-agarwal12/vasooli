@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react'
+import { call } from '../api'
+import { ErrorText, Field } from '../ui'
+import { useForm, useLoad } from '../util'
+import type { AssetType } from '../../../shared/schemas'
+
+function CompanyDetails(): React.JSX.Element {
+  const [v, bind, setV] = useForm({
+    name: '',
+    phone: '',
+    address: '',
+    grievanceName: '',
+    grievancePhone: '',
+    grievanceEmail: '',
+    grievanceAddress: ''
+  })
+  const [msg, setMsg] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    call('company.get').then(setV)
+  }, [setV])
+
+  const save = (e: React.FormEvent): void => {
+    e.preventDefault()
+    call('company.save', v)
+      .then(() => {
+        setError(null)
+        setMsg('Saved')
+      })
+      .catch((err: Error) => setError(err.message))
+  }
+
+  return (
+    <form className="card form" onSubmit={save}>
+      <h2>Company</h2>
+      <div className="grid">
+        <Field label="Company name">
+          <input value={v.name} onChange={bind('name')} />
+        </Field>
+        <Field label="Phone shown in messages">
+          <input value={v.phone} onChange={bind('phone')} />
+        </Field>
+        <Field label="Address">
+          <input value={v.address} onChange={bind('address')} />
+        </Field>
+      </div>
+      <h2>Grievance officer</h2>
+      <p className="muted">Added to overdue messages. Leave empty if the company is not an NBFC.</p>
+      <div className="grid">
+        <Field label="Name">
+          <input value={v.grievanceName} onChange={bind('grievanceName')} />
+        </Field>
+        <Field label="Phone">
+          <input value={v.grievancePhone} onChange={bind('grievancePhone')} />
+        </Field>
+        <Field label="Email">
+          <input value={v.grievanceEmail} onChange={bind('grievanceEmail')} />
+        </Field>
+        <Field label="Address">
+          <input value={v.grievanceAddress} onChange={bind('grievanceAddress')} />
+        </Field>
+      </div>
+      <ErrorText text={error} />
+      <div className="actions">
+        <button className="primary" type="submit">
+          Save
+        </button>
+        {msg && <span className="muted">{msg}</span>}
+      </div>
+    </form>
+  )
+}
+
+function AssetTypes(): React.JSX.Element {
+  const [saved, reload] = useLoad(() => call('assetTypes.get'), [])
+  const [list, setList] = useState<AssetType[] | null>(null)
+  const [name, setName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const shown = list ?? saved ?? []
+
+  const save = (next: AssetType[]): void => {
+    setList(next)
+    call('assetTypes.save', next)
+      .then(() => {
+        setError(null)
+        reload()
+      })
+      .catch((e: Error) => setError(e.message))
+  }
+
+  return (
+    <section className="card">
+      <h2>Asset types</h2>
+      <table>
+        <tbody>
+          {shown.map((t, i) => (
+            <tr key={t.name}>
+              <td>{t.name}</td>
+              <td>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={t.vehicle}
+                    onChange={() =>
+                      save(shown.map((x, j) => (j === i ? { ...x, vehicle: !x.vehicle } : x)))
+                    }
+                  />
+                  Has a vehicle number
+                </label>
+              </td>
+              <td>
+                <button className="link" onClick={() => save(shown.filter((_, j) => j !== i))}>
+                  Remove
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <form
+        className="bar"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim() && !shown.some((t) => t.name === name.trim())) {
+            save([...shown, { name: name.trim(), vehicle: false }])
+            setName('')
+          }
+        }}
+      >
+        <input
+          placeholder="New asset type"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button type="submit">Add</button>
+      </form>
+      <ErrorText text={error} />
+    </section>
+  )
+}
+
+export function Settings(): React.JSX.Element {
+  return (
+    <>
+      <CompanyDetails />
+      <AssetTypes />
+    </>
+  )
+}
