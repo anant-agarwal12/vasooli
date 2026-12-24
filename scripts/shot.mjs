@@ -13,11 +13,13 @@ page.setDefaultTimeout(5000)
 await page.setViewportSize({ width: 1100, height: 760 })
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`), fullPage: true })
 
-await page.getByRole('button', { name: 'Settings', exact: true }).click()
+// First run: the welcome screen asks for the company before anything else.
+await page.getByText('Welcome to Vasooli').waitFor()
+await shot('welcome')
 await page.getByLabel('Company name').fill('Test Finance')
 await page.getByLabel('Phone shown in messages').fill('98765 00000')
 await page.getByRole('button', { name: 'Save' }).first().click()
-await shot('settings')
+await page.getByRole('button', { name: 'Customers', exact: true }).waitFor()
 
 await page.getByRole('button', { name: 'Customers', exact: true }).click()
 await page.getByRole('button', { name: 'Add customer' }).click()

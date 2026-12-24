@@ -5,7 +5,7 @@ import { callProvider, type Fetch, type Sender, type SendResult } from './types'
 // which needs a web server, so messages stay "Sent" here.
 
 const AUTH = new Set([0, 3, 10, 190, 200, 131005])
-const TRY_LATER = new Set([1, 2, 4, 80007, 130429, 131016, 131056])
+const TRY_LATER = new Set([2, 4, 80007, 130429, 131016, 131056])
 
 /** Reads a Meta reply. Exported for tests. */
 export function readMetaReply(r: { http: number; json: unknown }): SendResult {
@@ -24,7 +24,8 @@ export function readMetaReply(r: { http: number; json: unknown }): SendResult {
   if (code === 131042) return { ok: false, kind: 'balance', reason }
   // A refusal for load: it was not accepted, so trying again later is safe.
   if (TRY_LATER.has(code)) return { ok: false, kind: 'network', reason }
-  if (code === 131000) return { ok: false, kind: 'unknown', reason }
+  // 1 can be a server error after it was accepted: unclear, like 131000.
+  if (code === 1 || code === 131000) return { ok: false, kind: 'unknown', reason }
   if (code === 131026 || code === 131030) return { ok: false, kind: 'bad_number', reason }
   return { ok: false, kind: 'rejected', reason }
 }

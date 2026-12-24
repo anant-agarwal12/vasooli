@@ -32,7 +32,10 @@ export function makeRunner(
         after()
         if (again) {
           again = false
-          run(() => processQueue(deps))
+          // Same rule as changed(): before the set time only test messages go.
+          const onlyTests = !gateOpen(deps.db, deps.now())
+          const mins = indiaMinutes(deps.now())
+          if (mins >= WINDOW_START && mins < WINDOW_END) run(() => processQueue(deps, onlyTests))
         }
       })
   }

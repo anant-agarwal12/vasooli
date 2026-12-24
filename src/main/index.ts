@@ -185,8 +185,9 @@ function start(): void {
     setSetting(
       restored,
       'sending_paused',
-      `Restored from ${name}. Check today's messages, then resume.`
+      `Restored from ${name}. Today's reminders are skipped, because some may have gone already. Press Resume to send again from tomorrow.`
     )
+    setSetting(restored, 'no_plan_date', indiaDate(new Date()))
     audit(restored, 'restore', name)
     restored.close()
     quitting = true

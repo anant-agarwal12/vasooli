@@ -444,3 +444,19 @@ describe('real sending rules', () => {
     expect(messages(db)[0].status).toBe('delivered')
   })
 })
+
+describe('review fixes', () => {
+  it('a corrected mobile number stops the queued message to the old one', async () => {
+    const { db, deps } = setup()
+    planToday(deps())
+    db.prepare("UPDATE customers SET mobile = '919876500000'").run()
+    await processQueue(deps())
+    expect(messages(db)[0]).toMatchObject({ status: 'cancelled', error: 'Mobile number changed' })
+  })
+
+  it('after a restore, today is not planned again', () => {
+    const { db, deps } = setup()
+    setSetting(db, 'no_plan_date', '2027-02-05')
+    expect(planToday(deps())).toBe(0)
+  })
+})

@@ -88,6 +88,8 @@ function cancelAtCutoff(deps: SchedulerDeps): void {
 export function planToday(deps: SchedulerDeps): number {
   const { db } = deps
   const today = indiaDate(deps.now())
+  // After a restore the log may be missing today's sends, so today is not planned again.
+  if (getSetting(db, 'no_plan_date') === today) return 0
   const settings = getReminderSettings(db)
   const { agreements, facts } = loadEngine(db)
   const plan = planReminders(today, agreements, settings, loadHistory(db, today))
@@ -185,11 +187,14 @@ function blocked(
   if (m.agreementId !== null) {
     const a = db
       .prepare(
-        `SELECT c.paused, a.needs_check AS needsCheck, a.status FROM agreements a JOIN customers c ON c.id = a.customer_id
+        `SELECT c.paused, c.mobile, a.needs_check AS needsCheck, a.status FROM agreements a JOIN customers c ON c.id = a.customer_id
          WHERE a.id = ?`
       )
-      .get(m.agreementId) as { paused: number; needsCheck: number; status: string } | undefined
+      .get(m.agreementId) as
+      { paused: number; mobile: string; needsCheck: number; status: string } | undefined
     if (!a || a.status !== 'active') return { why: 'Agreement is closed', freeMarks: true }
+    // The number was corrected after this was queued: never send to the old one.
+    if (a.mobile !== m.mobile) return { why: 'Mobile number changed', freeMarks: true }
     if (a.paused) return { why: 'Reminders are paused for this customer', freeMarks: true }
     if (a.needsCheck) return { why: 'Agreement needs checking', freeMarks: true }
     const paid = db

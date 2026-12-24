@@ -181,6 +181,7 @@ describe('Meta test number', () => {
     expect(kind(131030)).toBe('bad_number')
     expect(kind(132001)).toBe('rejected')
     expect(kind(131000)).toBe('unknown')
+    expect(kind(1)).toBe('unknown')
     expect(readMetaReply({ http: 500, json: null })).toMatchObject({ kind: 'unknown' })
   })
 })

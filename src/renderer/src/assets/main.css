@@ -478,7 +478,13 @@ main.setup {
   font-size: 14px;
   margin: 14px 0 6px;
 }
-input.template-id {
-  max-width: 320px;
+.inline input.template-id {
+  width: 320px;
   font-size: 13px;
+}
+.inline button {
+  white-space: nowrap;
+}
+.inline input[type='password'] {
+  width: 230px;
 }

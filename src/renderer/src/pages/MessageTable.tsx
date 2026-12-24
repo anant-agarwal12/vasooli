@@ -44,7 +44,17 @@ function Actions({ m, today }: { m: MessageRow; today: string }): React.JSX.Elem
   if (m.forDate !== today || !['failed', 'check_needed'].includes(m.status)) return null
   return (
     <div className="actions tight">
-      <button onClick={() => call('messages.retry', { id: m.id }).catch(fail)}>Send again</button>
+      <button
+        onClick={() => {
+          const ask =
+            m.status === 'check_needed'
+              ? 'This may already have reached the customer. Check with them first. Send it again?'
+              : 'Send this message again?'
+          if (window.confirm(ask)) call('messages.retry', { id: m.id }).catch(fail)
+        }}
+      >
+        Send again
+      </button>
       {m.status === 'check_needed' && (
         <button onClick={() => call('messages.markSent', { id: m.id }).catch(fail)}>
           It went out

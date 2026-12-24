@@ -234,14 +234,36 @@ export function makeHandlers(ctx: Context): Handlers {
       ctx.saveFile(exportName('this-month', today()), monthSheet(thisMonth(db, today()))),
     'messages.retry': ({ id }) => {
       const m = db
-        .prepare('SELECT status, for_date AS forDate FROM messages WHERE id = ?')
-        .get(id) as { status: string; forDate: string } | undefined
+        .prepare(
+          `SELECT status, for_date AS forDate, channel, kind, mobile, agreement_id AS agreementId,
+                  installment_ids AS installmentIds FROM messages WHERE id = ?`
+        )
+        .get(id) as
+        | {
+            status: string
+            forDate: string
+            channel: string
+            kind: string
+            mobile: string
+            agreementId: number | null
+            installmentIds: string
+          }
+        | undefined
       if (!m || !['failed', 'check_needed'].includes(m.status)) {
         throw new Error('Only failed messages or ones that need checking can be sent again')
       }
       if (m.forDate !== today() || indiaMinutes(ctx.now()) >= 19 * 60) {
         throw new Error("Only today's messages can be sent again, before 7 pm")
       }
+      const backup =
+        m.channel === 'whatsapp' &&
+        db
+          .prepare(
+            `SELECT 1 FROM messages WHERE channel = 'sms' AND kind = ? AND for_date = ? AND mobile = ?
+             AND agreement_id IS ? AND installment_ids = ? AND status <> 'cancelled'`
+          )
+          .get(m.kind, m.forDate, m.mobile, m.agreementId, m.installmentIds)
+      if (backup) throw new Error('This reminder already went by SMS instead')
       db.prepare("UPDATE messages SET status = 'queued', error = NULL WHERE id = ?").run(id)
       audit(db, 'retry', String(id))
       ctx.changed()
