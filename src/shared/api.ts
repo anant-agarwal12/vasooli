@@ -7,9 +7,20 @@ import {
   type AssetType,
   type Company
 } from './schemas'
-import type { AgreementView, CustomerDetail, CustomerRow, SchedulePreview } from './types'
+import type {
+  AgreementView,
+  CustomerDetail,
+  CustomerRow,
+  ImportPreview,
+  OldDue,
+  SchedulePreview,
+  SheetInfo
+} from './types'
 
 const id = z.object({ id: z.number().int().positive() })
+const mapping = z.object({
+  mapping: z.record(z.string(), z.number().int().min(0).max(500).nullable())
+})
 
 /**
  * Every call the window can make to the main process.
@@ -28,7 +39,17 @@ export const inputs = {
   'customers.pause': z.object({ id: z.number().int().positive(), paused: z.boolean() }),
   'agreements.preview': agreementSchema,
   'agreements.create': agreementSchema,
-  'agreements.update': agreementSchema.extend({ id: z.number().int().positive() })
+  'agreements.update': agreementSchema.extend({ id: z.number().int().positive() }),
+  'import.choose': z.void(),
+  'import.preview': mapping,
+  'import.confirm': mapping,
+  'import.saveRejected': z.void(),
+  'import.blankSheet': z.void(),
+  'oldDues.list': z.void(),
+  'oldDues.mark': z.object({
+    agreementId: z.number().int().positive(),
+    behind: z.number().int().min(0).max(600)
+  })
 }
 
 export type SendMode = 'simulate' | 'test' | 'live'
@@ -47,6 +68,13 @@ export type ApiOutputs = {
   'agreements.preview': SchedulePreview
   'agreements.create': { id: number }
   'agreements.update': void
+  'import.choose': SheetInfo | null
+  'import.preview': ImportPreview
+  'import.confirm': ImportPreview
+  'import.saveRejected': boolean
+  'import.blankSheet': boolean
+  'oldDues.list': OldDue[]
+  'oldDues.mark': void
 }
 
 export type Method = keyof typeof inputs

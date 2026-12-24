@@ -1,0 +1,553 @@
+import * as XLSX from 'xlsx'
+import { tx, type Db } from '../db/connection'
+import { getAssetTypes, audit } from '../db/settings'
+import { insertCustomer } from '../db/customers'
+import { addAgreement, scheduleFor } from './agreements'
+import {
+  BLANK_SHEET_COLUMNS,
+  FIELDS,
+  findHeaderRow,
+  signature,
+  type FieldKey,
+  type Mapping
+} from '../../core/columns'
+import { fromExcelSerial } from '../../core/dates'
+import { paidFromSheet, type PaidResult } from '../../core/paid'
+import { countDueBefore } from '../../core/schedule'
+import { formatRupees } from '../../core/money'
+import { maskMobile } from '../../core/mobile'
+import {
+  agreementSchema,
+  customerSchema,
+  optionalDate,
+  optionalRupees,
+  optionalWhole,
+  type AgreementData
+} from '../../shared/schemas'
+import type { ImportPreview, ImportRow } from '../../shared/types'
+
+export type Sheet = {
+  fileName: string
+  headers: string[]
+  rows: unknown[][]
+  firstRow: number
+  /** The first data rows as Excel shows them, for the column matching screen. */
+  sample: string[][]
+}
+
+/** Reads the first sheet of an .xlsx, .xls or .csv file (I1). */
+export function readSheet(data: Uint8Array, fileName: string): Sheet {
+  const isCsv = /\.csv$/i.test(fileName)
+  // CSV is read as plain text so that 05/01/2027 is never turned into 1 May by a US date guess.
+  const wb = XLSX.read(data, { type: 'array', raw: isCsv, dense: true })
+  const ws = wb.Sheets[wb.SheetNames[0]]
+  if (!ws) throw new Error('This file has no sheets')
+  const all = XLSX.utils.sheet_to_json<unknown[]>(ws, {
+    header: 1,
+    raw: true,
+    defval: null,
+    blankrows: true
+  })
+  const h = findHeaderRow(all)
+  const headers = (all[h] ?? []).map((c) => String(c ?? '').trim())
+  const rows: unknown[][] = []
+  let firstRow = h + 2
+  for (let r = h + 1; r < all.length; r++) {
+    const row = all[r] ?? []
+    if (row.some((c) => c !== null && String(c).trim() !== '')) {
+      if (!rows.length) firstRow = r + 1
+      rows.push(row)
+    } else if (rows.length) {
+      rows.push([]) // keep row numbers matching the sheet; skipped below
+    }
+  }
+  const shown = XLSX.utils.sheet_to_json<string[]>(ws, {
+    header: 1,
+    raw: false,
+    defval: '',
+    blankrows: true
+  })
+  const sample = shown
+    .slice(firstRow - 1, firstRow + 2)
+    .map((r) => headers.map((_, i) => String(r[i] ?? '')))
+  return { fileName, headers, rows, firstRow, sample }
+}
+
+export function blankSheet(): Uint8Array {
+  const wb = XLSX.utils.book_new()
+  const ws = XLSX.utils.aoa_to_sheet([BLANK_SHEET_COLUMNS])
+  ws['!cols'] = BLANK_SHEET_COLUMNS.map((c) => ({ wch: Math.max(12, c.length + 2) }))
+  XLSX.utils.book_append_sheet(wb, ws, 'Customers')
+  return XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as Uint8Array
+}
+
+/** Remembered column matches (I2). */
+export function rememberedMapping(db: Db, headers: string[]): Mapping | null {
+  const row = db
+    .prepare('SELECT mapping FROM import_mappings WHERE signature = ?')
+    .get(signature(headers)) as { mapping: string } | undefined
+  return row ? (JSON.parse(row.mapping) as Mapping) : null
+}
+
+function saveMapping(db: Db, headers: string[], mapping: Mapping): void {
+  db.prepare(
+    `INSERT INTO import_mappings (signature, mapping) VALUES (?, ?)
+     ON CONFLICT(signature) DO UPDATE SET mapping = excluded.mapping, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+  ).run(signature(headers), JSON.stringify(mapping))
+}
+
+// ---- turning one row into a customer and an agreement ----
+
+type Parsed = {
+  customer: { name: string; mobile: string; altMobile: string | null; address: string }
+  agreement: Omit<AgreementData, 'customerId' | 'paidCount'>
+  paid: { emisPaid: number | null; paidUpTo: string | null; overduePaise: number | null }
+  hasPaidInfo: boolean
+  mapped: Set<FieldKey>
+}
+
+const agreementRowSchema = agreementSchema.omit({ customerId: true, paidCount: true })
+
+function cellValue(row: unknown[], mapping: Mapping, key: FieldKey): unknown {
+  const i = mapping[key]
+  if (i === undefined || i === null) return null
+  const v = row[i]
+  if (v === null || v === undefined) return null
+  return typeof v === 'string' ? v.trim() : v
+}
+
+/** Excel dates arrive as day numbers; typed dates arrive as text. */
+function dateText(v: unknown): string | null {
+  if (v === null || v === '') return null
+  if (typeof v === 'number') return fromExcelSerial(v)
+  return String(v)
+}
+
+function issues(e: { issues: { message: string }[] }): string[] {
+  return e.issues.map((i) => i.message)
+}
+
+function parseRow(
+  row: unknown[],
+  mapping: Mapping,
+  types: { name: string; vehicle: boolean }[]
+): Parsed | string[] {
+  const get = (k: FieldKey): unknown => cellValue(row, mapping, k)
+  const str = (k: FieldKey): string => {
+    const v = get(k)
+    return v === null ? '' : typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v)
+  }
+  const reasons: string[] = []
+
+  const c = customerSchema.safeParse({
+    name: str('name'),
+    mobile: typeof get('mobile') === 'number' ? String(get('mobile')) : str('mobile'),
+    altMobile: str('altMobile'),
+    address: str('address'),
+    notes: ''
+  })
+  if (!c.success) reasons.push(...issues(c.error))
+
+  const vehicleText = str('vehicleNo')
+  let assetType = str('assetType')
+  if (!assetType) {
+    assetType = vehicleText
+      ? (types.find((t) => t.vehicle)?.name ?? 'Vehicle')
+      : (types.find((t) => !t.vehicle)?.name ?? 'Other')
+  } else {
+    const known = types.find((t) => t.name.toLowerCase() === assetType.toLowerCase())
+    if (known) assetType = known.name
+  }
+  const due = get('dueDate')
+  const a = agreementRowSchema.safeParse({
+    assetType,
+    vehicleNo: vehicleText,
+    emiPaise: str('emi'),
+    startDate: dateText(get('startDate')) ?? '',
+    endDate: dateText(get('endDate')),
+    tenureMonths: str('tenure'),
+    dueDay: typeof due === 'number' && due > 31 ? dateText(due) : due === null ? null : String(due),
+    agreementNo: str('agreementNo'),
+    principalPaise: str('principal')
+  })
+  if (!a.success) reasons.push(...issues(a.error))
+  if (a.success && types.find((t) => t.name === a.data.assetType)?.vehicle && !a.data.vehicleNo) {
+    reasons.push('Vehicle number: missing for a vehicle')
+  }
+
+  const emisPaid = optionalWhole('EMIs paid', 600).safeParse(str('emisPaid'))
+  const paidUpTo = optionalDate('Paid up to').safeParse(dateText(get('paidUpTo')))
+  const overdue = optionalRupees('Overdue amount').safeParse(str('overdueAmount'))
+  for (const r of [emisPaid, paidUpTo, overdue]) if (!r.success) reasons.push(...issues(r.error))
+
+  if (
+    reasons.length ||
+    !c.success ||
+    !a.success ||
+    !emisPaid.success ||
+    !paidUpTo.success ||
+    !overdue.success
+  ) {
+    return reasons
+  }
+  const paid = { emisPaid: emisPaid.data, paidUpTo: paidUpTo.data, overduePaise: overdue.data }
+  const mapped = new Set(FIELDS.map((f) => f.key).filter((k) => get(k) !== null && get(k) !== ''))
+  return {
+    customer: {
+      name: c.data.name,
+      mobile: c.data.mobile,
+      altMobile: c.data.altMobile,
+      address: c.data.address
+    },
+    agreement: a.data,
+    paid,
+    hasPaidInfo: paid.emisPaid !== null || paid.paidUpTo !== null || paid.overduePaise !== null,
+    mapped
+  }
+}
+
+// ---- finding agreements already in the app (I8) ----
+
+type Existing = {
+  id: number
+  customerId: number
+  agreementNo: string | null
+  vehicleNo: string | null
+  assetType: string
+  startDate: string
+  emiPaise: number
+  tenureMonths: number | null
+  firstDueDate: string | null
+  principalPaise: number | null
+  mobile: string
+  name: string
+  address: string
+  altMobile: string | null
+  paidCount: number
+}
+
+class Index {
+  byNo = new Map<string, Existing[]>()
+  byVehicle = new Map<string, Existing[]>()
+  byMobile = new Map<string, Existing[]>()
+  customerByMobile = new Map<string, number>()
+
+  constructor(db: Db) {
+    const rows = db
+      .prepare(
+        `SELECT a.id, a.customer_id AS customerId, a.agreement_no AS agreementNo, a.vehicle_no AS vehicleNo,
+                a.asset_type AS assetType, a.start_date AS startDate, a.emi_paise AS emiPaise,
+                a.tenure_months AS tenureMonths, a.first_due_date AS firstDueDate, a.principal_paise AS principalPaise,
+                c.mobile, c.name, c.address, c.alt_mobile AS altMobile,
+                (SELECT count(*) FROM installments i JOIN payments p ON p.installment_id = i.id AND p.undone_at IS NULL
+                 WHERE i.agreement_id = a.id) AS paidCount
+         FROM agreements a JOIN customers c ON c.id = a.customer_id`
+      )
+      .all() as Existing[]
+    for (const r of rows) this.add(r)
+    for (const c of db.prepare('SELECT id, mobile FROM customers ORDER BY id').all() as {
+      id: number
+      mobile: string
+    }[]) {
+      if (!this.customerByMobile.has(c.mobile)) this.customerByMobile.set(c.mobile, c.id)
+    }
+  }
+
+  add(r: Existing): void {
+    const push = (m: Map<string, Existing[]>, k: string): void => {
+      m.set(k, [...(m.get(k) ?? []), r])
+    }
+    if (r.agreementNo) push(this.byNo, r.agreementNo.toUpperCase())
+    if (r.vehicleNo) push(this.byVehicle, `${r.vehicleNo}|${r.startDate}`)
+    push(this.byMobile, `${r.mobile}|${r.assetType.toLowerCase()}|${r.startDate}`)
+  }
+
+  /** Agreement number first; without one, vehicle and start date; without a vehicle, mobile, asset type and start date. */
+  find(p: Parsed): Existing[] {
+    const a = p.agreement
+    if (a.agreementNo) {
+      const hit = this.byNo.get(a.agreementNo.toUpperCase())
+      if (hit) return hit
+    }
+    // An agreement typed in without a number can still be matched by its other details.
+    const noNumber = (list: Existing[] | undefined): Existing[] =>
+      (list ?? []).filter((e) => !a.agreementNo || !e.agreementNo)
+    if (a.vehicleNo) return noNumber(this.byVehicle.get(`${a.vehicleNo}|${a.startDate}`))
+    return noNumber(
+      this.byMobile.get(`${p.customer.mobile}|${a.assetType.toLowerCase()}|${a.startDate}`)
+    )
+  }
+}
+
+// ---- preview and save ----
+
+type Planned = ImportRow & {
+  parsed?: Parsed
+  existing?: Existing
+  paidResult?: PaidResult
+  updates?: Updates
+}
+type Updates = { customer: Partial<Existing>; agreement: Partial<Existing> }
+
+const rs = (p: number): string => `₹${formatRupees(p)}`
+
+function compare(
+  p: Parsed,
+  e: Existing
+): { updates: Updates; changes: string[]; differences: string[] } {
+  const changes: string[] = []
+  const differences: string[] = []
+  const updates: Updates = { customer: {}, agreement: {} }
+  const c = p.customer
+  const a = p.agreement
+  const has = (k: FieldKey): boolean => p.mapped.has(k)
+
+  if (has('name') && c.name !== e.name) {
+    updates.customer.name = c.name
+    changes.push(`Name: ${e.name} → ${c.name}`)
+  }
+  if (has('mobile') && c.mobile !== e.mobile) {
+    updates.customer.mobile = c.mobile
+    changes.push(`Mobile: ${maskMobile(e.mobile)} → ${maskMobile(c.mobile)}`)
+  }
+  if (has('altMobile') && c.altMobile !== e.altMobile) {
+    updates.customer.altMobile = c.altMobile
+    changes.push('Second mobile')
+  }
+  if (has('address') && c.address !== e.address) {
+    updates.customer.address = c.address
+    changes.push('Address')
+  }
+  if (has('agreementNo') && a.agreementNo && a.agreementNo !== e.agreementNo) {
+    updates.agreement.agreementNo = a.agreementNo
+    changes.push(`Agreement number: ${a.agreementNo}`)
+  }
+  if (has('vehicleNo') && a.vehicleNo && a.vehicleNo !== e.vehicleNo) {
+    updates.agreement.vehicleNo = a.vehicleNo
+    changes.push(`Vehicle: ${a.vehicleNo}`)
+  }
+  if (has('principal') && a.principalPaise !== null && a.principalPaise !== e.principalPaise) {
+    updates.agreement.principalPaise = a.principalPaise
+    changes.push(`Principal: ${rs(a.principalPaise)}`)
+  }
+
+  // Schedule and payments are never changed by an import (I7, I10). Show staff what differs.
+  if (a.emiPaise !== e.emiPaise)
+    differences.push(`EMI is ${rs(a.emiPaise)} in the sheet, ${rs(e.emiPaise)} in the app`)
+  const s = scheduleFor({ ...a, customerId: e.customerId, paidCount: null })
+  if (!s.needsCheck && e.firstDueDate && s.firstDueDate !== e.firstDueDate) {
+    differences.push('EMI dates in the sheet differ from the app')
+  }
+  if (!s.needsCheck && e.tenureMonths && s.tenureMonths !== e.tenureMonths) {
+    differences.push(`Tenure is ${s.tenureMonths} in the sheet, ${e.tenureMonths} in the app`)
+  }
+  return { updates, changes, differences }
+}
+
+function plan(db: Db, sheet: Sheet, mapping: Mapping, today: string): Planned[] {
+  const types = getAssetTypes(db)
+  const index = new Index(db)
+  const seen = new Map<string, number>()
+  const out: Planned[] = []
+
+  sheet.rows.forEach((row, i) => {
+    if (!row.some((c) => c !== null && String(c).trim() !== '')) return
+    const rowNo = sheet.firstRow + i
+    const base: ImportRow = {
+      row: rowNo,
+      name: String(cellValue(row, mapping, 'name') ?? ''),
+      status: 'rejected',
+      reasons: [],
+      changes: [],
+      differences: [],
+      firstDueDate: null,
+      lastDueDate: null,
+      paid: '',
+      overdueNow: 0
+    }
+    const p = parseRow(row, mapping, types)
+    if (Array.isArray(p)) {
+      out.push({ ...base, reasons: p })
+      return
+    }
+    const key = p.agreement.agreementNo
+      ? `no:${p.agreement.agreementNo.toUpperCase()}`
+      : `${p.agreement.vehicleNo ?? p.customer.mobile}|${p.agreement.startDate}`
+    if (seen.has(key)) {
+      out.push({ ...base, reasons: [`Same agreement as row ${seen.get(key)}`] })
+      return
+    }
+    seen.set(key, rowNo)
+
+    const s = scheduleFor({ ...p.agreement, customerId: 1, paidCount: null })
+    if (!s.needsCheck) {
+      base.firstDueDate = s.firstDueDate
+      base.lastDueDate = s.dueDates[s.dueDates.length - 1]
+    }
+
+    const matches = index.find(p)
+    if (matches.length > 1) {
+      out.push({
+        ...base,
+        reasons: ['Matches more than one agreement in the app. Please check by hand.']
+      })
+      return
+    }
+    if (matches.length === 1) {
+      const e = matches[0]
+      const { updates, changes, differences } = compare(p, e)
+      if (p.hasPaidInfo && !s.needsCheck) {
+        const r = paidFromSheet(p.paid, s.dueDates, p.agreement.emiPaise, today)
+        if (r.kind === 'sheet' && r.count !== e.paidCount) {
+          differences.push(
+            `Sheet says ${r.count} EMIs paid, the app has ${e.paidCount}. Not changed.`
+          )
+        }
+      }
+      out.push({
+        ...base,
+        name: p.customer.name,
+        status: changes.length ? 'updated' : 'unchanged',
+        changes,
+        differences,
+        parsed: p,
+        existing: e,
+        updates
+      })
+      return
+    }
+
+    // New agreement
+    let paidResult: PaidResult | undefined
+    let paid: string
+    let overdueNow = 0
+    if (s.needsCheck) {
+      paid = `Needs checking: ${s.reason}`
+    } else {
+      paidResult = paidFromSheet(p.paid, s.dueDates, p.agreement.emiPaise, today)
+      if (paidResult.kind === 'check') paid = `Needs checking: ${paidResult.reason}`
+      else {
+        paid =
+          paidResult.kind === 'assumed'
+            ? `${paidResult.count} assumed paid`
+            : `${paidResult.count} paid`
+        overdueNow = Math.max(0, countDueBefore(s.dueDates, today) - paidResult.count)
+      }
+    }
+    out.push({
+      ...base,
+      name: p.customer.name,
+      status: 'new',
+      paid,
+      overdueNow,
+      parsed: p,
+      paidResult
+    })
+  })
+  return out
+}
+
+function summarise(rows: Planned[]): ImportPreview {
+  const count = (s: ImportRow['status']): number => rows.filter((r) => r.status === s).length
+  return {
+    counts: {
+      new: count('new'),
+      updated: count('updated'),
+      unchanged: count('unchanged'),
+      rejected: count('rejected')
+    },
+    rows: rows.map(({ parsed: _p, existing: _e, paidResult: _r, updates: _u, ...r }) => r)
+  }
+}
+
+export function previewImport(
+  db: Db,
+  sheet: Sheet,
+  mapping: Mapping,
+  today: string
+): ImportPreview {
+  return summarise(plan(db, sheet, mapping, today))
+}
+
+/** Saves the import in one transaction and remembers the column match. Nothing is saved before this. */
+export function confirmImport(
+  db: Db,
+  sheet: Sheet,
+  mapping: Mapping,
+  today: string
+): ImportPreview {
+  const rows = plan(db, sheet, mapping, today)
+  const result = summarise(rows)
+  tx(db, () => {
+    const customerByMobile = new Index(db).customerByMobile
+    const upCustomer = db.prepare(
+      `UPDATE customers SET name = coalesce(?, name), mobile = coalesce(?, mobile), alt_mobile = CASE WHEN ? THEN ? ELSE alt_mobile END,
+              address = coalesce(?, address), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`
+    )
+    const upAgreement = db.prepare(
+      `UPDATE agreements SET agreement_no = coalesce(?, agreement_no), vehicle_no = coalesce(?, vehicle_no),
+              principal_paise = coalesce(?, principal_paise), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`
+    )
+    for (const r of rows) {
+      if (r.status === 'updated' && r.existing && r.updates) {
+        const c = r.updates.customer
+        const a = r.updates.agreement
+        upCustomer.run(
+          c.name ?? null,
+          c.mobile ?? null,
+          'altMobile' in c ? 1 : 0,
+          c.altMobile ?? null,
+          c.address ?? null,
+          r.existing.customerId
+        )
+        upAgreement.run(
+          a.agreementNo ?? null,
+          a.vehicleNo ?? null,
+          a.principalPaise ?? null,
+          r.existing.id
+        )
+      }
+      if (r.status === 'new' && r.parsed) {
+        const p = r.parsed
+        let customerId = customerByMobile.get(p.customer.mobile)
+        if (!customerId) {
+          customerId = insertCustomer(db, { ...p.customer, notes: '' })
+          customerByMobile.set(p.customer.mobile, customerId)
+        }
+        const pr = r.paidResult
+        addAgreement(
+          db,
+          { ...p.agreement, customerId, paidCount: null },
+          today,
+          'import',
+          pr && pr.kind !== 'check'
+            ? { source: pr.kind === 'sheet' ? 'import' : 'assumed', count: pr.count }
+            : undefined,
+          pr?.kind === 'check' ? pr.reason : undefined
+        )
+      }
+    }
+    saveMapping(db, sheet.headers, mapping)
+    db.prepare('INSERT INTO import_batches (file_name, summary) VALUES (?, ?)').run(
+      sheet.fileName,
+      JSON.stringify(result.counts)
+    )
+    audit(db, 'import', JSON.stringify({ file: sheet.fileName, ...result.counts }))
+  })
+  return result
+}
+
+/** Rejected rows with their reasons, as a sheet staff can fix and import again (I11). */
+export function rejectedSheet(sheet: Sheet, preview: ImportPreview): Uint8Array {
+  const bad = new Set(preview.rows.filter((r) => r.status === 'rejected').map((r) => r.row))
+  const reasons = new Map(preview.rows.map((r) => [r.row, r.reasons.join('; ')]))
+  const aoa: unknown[][] = [[...sheet.headers, 'Problem']]
+  sheet.rows.forEach((row, i) => {
+    const rowNo = sheet.firstRow + i
+    if (bad.has(rowNo))
+      aoa.push([...sheet.headers.map((_, j) => row[j] ?? null), reasons.get(rowNo)])
+  })
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Rejected')
+  return XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as Uint8Array
+}

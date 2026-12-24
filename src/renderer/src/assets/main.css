@@ -300,3 +300,32 @@ tr.click:hover td {
   background: var(--warn-soft);
   color: var(--warn);
 }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.match td:first-child {
+  width: 200px;
+  font-weight: 600;
+}
+.match select {
+  max-width: 280px;
+}
+.warn-text {
+  color: var(--warn);
+}
+.bad-text {
+  color: var(--bad);
+}
+.small {
+  font-size: 13px;
+}
+input.narrow {
+  width: 70px;
+}
+.actions.tight {
+  margin-top: 0;
+}

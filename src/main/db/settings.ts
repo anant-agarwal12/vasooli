@@ -14,6 +14,7 @@ export function setSetting(db: Db, key: string, value: string): void {
 }
 
 const DEFAULT_ASSET_TYPES: AssetType[] = [
+  { name: 'Vehicle', vehicle: true },
   { name: 'Car', vehicle: true },
   { name: 'Two-wheeler', vehicle: true },
   { name: 'Truck', vehicle: true },

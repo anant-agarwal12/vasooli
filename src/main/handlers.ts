@@ -10,6 +10,17 @@ import {
 } from './db/customers'
 import { getCustomerAgreements } from './db/agreements'
 import { createAgreement, previewSchedule, updateAgreement } from './services/agreements'
+import {
+  blankSheet,
+  confirmImport,
+  previewImport,
+  readSheet,
+  rejectedSheet,
+  rememberedMapping,
+  type Sheet
+} from './services/import'
+import { listOldDues, markBehind } from './services/oldDues'
+import { autoMatch, FIELDS, type Mapping } from '../core/columns'
 import { indiaDate } from '../core/dates'
 import type { Handlers } from './ipc'
 import type { SendMode } from '../shared/api'
@@ -21,11 +32,24 @@ export type Context = {
   previousStart: string | null
   /** Called after anything that may change who gets a reminder today. */
   changed: () => void
+  openFile: () => Promise<{ name: string; data: Uint8Array } | null>
+  saveFile: (defaultName: string, data: Uint8Array) => Promise<boolean>
 }
+
+const KNOWN = new Set<string>(FIELDS.map((f) => f.key))
+const toMapping = (m: Record<string, number | null>): Mapping =>
+  Object.fromEntries(Object.entries(m).filter(([k]) => KNOWN.has(k))) as Mapping
 
 export function makeHandlers(ctx: Context): Handlers {
   const { db } = ctx
   const today = (): string => indiaDate(ctx.now())
+  // The sheet being imported stays in the main process; the window only sees a summary.
+  let sheet: Sheet | null = null
+  let lastPreview: ReturnType<typeof previewImport> | null = null
+  const needSheet = (): Sheet => {
+    if (!sheet) throw new Error('Choose a file first')
+    return sheet
+  }
 
   return {
     'app.info': () => ({
@@ -68,6 +92,42 @@ export function makeHandlers(ctx: Context): Handlers {
     },
     'agreements.update': ({ id, ...a }) => {
       updateAgreement(db, id, a, today())
+      ctx.changed()
+    },
+
+    'import.choose': async () => {
+      const file = await ctx.openFile()
+      if (!file) return null
+      sheet = readSheet(file.data, file.name)
+      lastPreview = null
+      const remembered = rememberedMapping(db, sheet.headers)
+      return {
+        fileName: sheet.fileName,
+        headers: sheet.headers,
+        sample: sheet.sample,
+        mapping: remembered ?? autoMatch(sheet.headers),
+        remembered: !!remembered,
+        rowCount: sheet.rows.filter((r) => r.length).length
+      }
+    },
+    'import.preview': ({ mapping }) => {
+      lastPreview = previewImport(db, needSheet(), toMapping(mapping), today())
+      return lastPreview
+    },
+    'import.confirm': ({ mapping }) => {
+      const result = confirmImport(db, needSheet(), toMapping(mapping), today())
+      lastPreview = result
+      ctx.changed()
+      return result
+    },
+    'import.saveRejected': () => {
+      if (!lastPreview) throw new Error('Preview the file first')
+      return ctx.saveFile('rejected-rows.xlsx', rejectedSheet(needSheet(), lastPreview))
+    },
+    'import.blankSheet': () => ctx.saveFile('customers-blank.xlsx', blankSheet()),
+    'oldDues.list': () => listOldDues(db),
+    'oldDues.mark': ({ agreementId, behind }) => {
+      markBehind(db, agreementId, behind, ctx.now())
       ctx.changed()
     }
   }

@@ -6,10 +6,10 @@ export function normalizeMobile(input: string | number): MobileResult {
   if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2)
   else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1)
   if (digits.length !== 10) {
-    return { ok: false, error: `Mobile number must have 10 digits (this one has ${digits.length})` }
+    return { ok: false, error: `must have 10 digits (this one has ${digits.length})` }
   }
   if (!/^[6-9]/.test(digits)) {
-    return { ok: false, error: 'Mobile number must start with 6, 7, 8 or 9' }
+    return { ok: false, error: 'must start with 6, 7, 8 or 9' }
   }
   return { ok: true, value: `91${digits}` }
 }

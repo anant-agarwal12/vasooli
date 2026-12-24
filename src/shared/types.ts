@@ -66,3 +66,42 @@ export type SchedulePreview = {
   totalPaise: number
   dueBeforeToday: number
 }
+
+export type ImportRow = {
+  /** Row number in the sheet, as Excel shows it. */
+  row: number
+  name: string
+  status: 'new' | 'updated' | 'unchanged' | 'rejected'
+  reasons: string[]
+  changes: string[]
+  differences: string[]
+  firstDueDate: string | null
+  lastDueDate: string | null
+  paid: string
+  overdueNow: number
+}
+
+export type ImportPreview = {
+  counts: { new: number; updated: number; unchanged: number; rejected: number }
+  rows: ImportRow[]
+}
+
+export type SheetInfo = {
+  fileName: string
+  headers: string[]
+  sample: string[][]
+  mapping: Partial<Record<string, number | null>>
+  remembered: boolean
+  rowCount: number
+}
+
+export type OldDue = {
+  agreementId: number
+  customerId: number
+  name: string
+  mobile: string
+  asset: string
+  emiPaise: number
+  assumedCount: number
+  latestDue: string
+}

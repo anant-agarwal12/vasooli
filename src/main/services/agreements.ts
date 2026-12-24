@@ -67,42 +67,63 @@ export function previewSchedule(a: AgreementData, today: string): SchedulePrevie
   }
 }
 
-function checkVehicle(db: Db, a: AgreementData): void {
+export function checkVehicle(db: Db, a: AgreementData): void {
   const type = getAssetTypes(db).find((t) => t.name === a.assetType)
   if (type?.vehicle && !a.vehicleNo) throw new Error('Vehicle number: please fill this in')
 }
 
+/** Paid EMIs to record when an agreement is first added: from the sheet, or assumed (I5, I7). */
+export type InitialPaid = { source: 'import' | 'assumed'; count: number }
+
 /**
- * Creates the EMIs for an agreement. EMIs that fell due before today are "Assumed paid",
- * unless `paidCount` says fewer were paid. Only ever called when an agreement is first set up (I7).
+ * Creates the EMIs for an agreement and marks the first `paid.count` as paid. Without `paid`,
+ * EMIs that fell due before today are "Assumed paid", unless `a.paidCount` says fewer were paid.
+ * Only ever called when an agreement is first set up (I7).
  */
 function setUpInstallments(
   db: Db,
   agreementId: number,
   a: AgreementData,
   dueDates: string[],
-  today: string
+  today: string,
+  paid?: InitialPaid
 ): void {
   const ids = insertInstallments(db, agreementId, dueDates, a.emiPaise)
   const dueBefore = countDueBefore(dueDates, today)
-  const paid = Math.min(a.paidCount ?? dueBefore, dueBefore)
-  for (let i = 0; i < paid; i++) insertPayment(db, ids[i], a.emiPaise, null, 'assumed')
+  const p = paid ?? { source: 'assumed', count: Math.min(a.paidCount ?? dueBefore, dueBefore) }
+  for (let i = 0; i < Math.min(p.count, ids.length); i++) {
+    insertPayment(db, ids[i], a.emiPaise, null, p.source)
+  }
 }
 
-export function createAgreement(
+/**
+ * Adds an agreement without opening a transaction, for callers that already have one.
+ * `checkReason` forces "needs checking" even when the dates fit, for example a bad overdue amount.
+ */
+export function addAgreement(
   db: Db,
   a: AgreementData,
   today: string,
-  source: 'manual' | 'import' = 'manual'
+  source: 'manual' | 'import',
+  paid?: InitialPaid,
+  checkReason?: string
 ): number {
+  const s = scheduleFor(a)
+  const f = fields(s)
+  if (checkReason && !f.needsCheck) {
+    f.needsCheck = true
+    f.checkReason = checkReason
+    f.firstDueDate = null
+  }
+  const id = insertAgreement(db, a, f, source)
+  if (!f.needsCheck && !s.needsCheck) setUpInstallments(db, id, a, s.dueDates, today, paid)
+  return id
+}
+
+export function createAgreement(db: Db, a: AgreementData, today: string): number {
   if (!getCustomer(db, a.customerId)) throw new Error('Customer not found')
   checkVehicle(db, a)
-  const s = scheduleFor(a)
-  return tx(db, () => {
-    const id = insertAgreement(db, a, fields(s), source)
-    if (!s.needsCheck) setUpInstallments(db, id, a, s.dueDates, today)
-    return id
-  })
+  return tx(db, () => addAgreement(db, a, today, 'manual'))
 }
 
 /**

@@ -1,4 +1,6 @@
-import { app, shell, BrowserWindow } from 'electron'
+import { app, shell, BrowserWindow, dialog } from 'electron'
+import { readFile, writeFile } from 'node:fs/promises'
+import { basename } from 'node:path'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -8,12 +10,13 @@ import { registerIpc } from './ipc'
 import { makeHandlers } from './handlers'
 
 let db: Db
+let mainWindow: BrowserWindow | null = null
 
 // Tests and scripts point the app at a throwaway folder so they never touch real data.
 if (process.env['VASOOLI_USER_DATA']) app.setPath('userData', process.env['VASOOLI_USER_DATA'])
 
 function createWindow(): void {
-  const mainWindow = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 1100,
     height: 750,
     show: false,
@@ -28,7 +31,7 @@ function createWindow(): void {
     }
   })
 
-  mainWindow.on('ready-to-show', () => mainWindow.show())
+  mainWindow.on('ready-to-show', () => mainWindow?.show())
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     if (details.url.startsWith('https://')) shell.openExternal(details.url)
@@ -56,7 +59,25 @@ app.whenReady().then(() => {
       db,
       now: () => new Date(),
       previousStart,
-      changed: () => {}
+      changed: () => mainWindow?.webContents.send('changed'),
+      openFile: async () => {
+        const r = await dialog.showOpenDialog(mainWindow!, {
+          title: 'Choose the Excel sheet',
+          filters: [{ name: 'Excel or CSV', extensions: ['xlsx', 'xls', 'csv'] }],
+          properties: ['openFile']
+        })
+        if (r.canceled || !r.filePaths[0]) return null
+        return { name: basename(r.filePaths[0]), data: await readFile(r.filePaths[0]) }
+      },
+      saveFile: async (defaultName, data) => {
+        const r = await dialog.showSaveDialog(mainWindow!, {
+          defaultPath: defaultName,
+          filters: [{ name: 'Excel', extensions: ['xlsx'] }]
+        })
+        if (r.canceled || !r.filePath) return false
+        await writeFile(r.filePath, data)
+        return true
+      }
     })
   )
 
