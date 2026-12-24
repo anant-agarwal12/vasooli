@@ -62,7 +62,7 @@ export async function callProvider(
   fetchFn: Fetch,
   url: string,
   init: RequestInit
-): Promise<{ http: number; json: unknown } | Extract<SendResult, { ok: false }>> {
+): Promise<{ http: number; json: unknown; raw: string } | Extract<SendResult, { ok: false }>> {
   let res: Response
   try {
     res = await fetchFn(url, init)
@@ -79,5 +79,5 @@ export async function callProvider(
   } catch {
     json = null
   }
-  return { http: res.status, json }
+  return { http: res.status, json, raw: text }
 }

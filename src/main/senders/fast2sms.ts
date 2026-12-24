@@ -14,7 +14,7 @@ const ten = (mobile: string): string => mobile.slice(-10)
 const text = (v: unknown): string => (Array.isArray(v) ? v.join(' ') : String(v ?? ''))
 
 /** Reads a Fast2SMS send reply. Exported for tests. */
-export function readSendReply(r: { http: number; json: unknown }): SendResult {
+export function readSendReply(r: { http: number; json: unknown; raw?: string }): SendResult {
   const j = (r.json ?? {}) as Record<string, unknown>
   const id = j['request_id']
   if ((j['return'] === true || j['status'] === true) && typeof id === 'string' && id) {
@@ -32,7 +32,17 @@ export function readSendReply(r: { http: number; json: unknown }): SendResult {
     if (/number/i.test(msg)) return { ok: false, kind: 'bad_number', reason: msg }
     return { ok: false, kind: 'rejected', reason: msg || 'Fast2SMS refused the message' }
   }
-  return { ok: false, kind: 'unknown', reason: `Unclear reply from Fast2SMS (${r.http})` }
+  // Keep the provider's own words so staff can see why; long numbers hidden, HTML stripped.
+  const said = (msg || (r.raw ?? '').replace(/<[^>]*>/g, ' '))
+    .replace(/\d{6,}/g, '…')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200)
+  return {
+    ok: false,
+    kind: 'unknown',
+    reason: `Unclear reply from Fast2SMS (${r.http})${said ? `: ${said}` : ''}`
+  }
 }
 
 /** Finds a status word anywhere in a delivery report and maps it. Exported for tests. */

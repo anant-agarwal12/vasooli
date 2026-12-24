@@ -112,6 +112,12 @@ describe('Fast2SMS', () => {
     expect(kind({ return: false, message: 'Something else' })).toBe('rejected')
     expect(kind(null, 502)).toBe('unknown')
     expect(kind({ hello: 1 })).toBe('unknown')
+    // An unclear reply keeps the provider's words, with long numbers hidden.
+    expect(readSendReply({ http: 400, json: null, raw: '<p>Bad number 9876543210</p>' })).toEqual({
+      ok: false,
+      kind: 'unknown',
+      reason: 'Unclear reply from Fast2SMS (400): Bad number …'
+    })
   })
 
   it('a lost connection after sending is unclear; no internet at all is safe to retry', async () => {
