@@ -50,6 +50,7 @@ Windows desktop app for someone who finances assets and collects monthly EMIs. I
 ## Commands
 
 - `npm run dev` starts the app
+- `npm run web` starts it as a local website at http://127.0.0.1:5199/
 - `npm test` runs tests
 - `npm run typecheck` and `npm run lint` must pass before every commit
 - `npm run build:win` makes the installer

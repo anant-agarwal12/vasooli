@@ -11,21 +11,28 @@ function toMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
+/** Checks the input with Zod and runs the call. Used by the window bridge and the web page. */
+export async function dispatch(
+  handlers: Handlers,
+  method: unknown,
+  input: unknown
+): Promise<ApiResult<unknown>> {
+  try {
+    if (typeof method !== 'string' || !Object.hasOwn(inputs, method))
+      throw new Error('Unknown action')
+    const m = method as Method
+    const parsed = inputs[m].parse(input)
+    // The input was checked against this method's schema just above, so the cast is safe.
+    const run = handlers[m] as (i: unknown) => unknown
+    return { ok: true, data: await run(parsed) }
+  } catch (e) {
+    console.error(`[api] ${String(method)} failed:`, e instanceof Error ? e.message : e)
+    return { ok: false, error: toMessage(e) }
+  }
+}
+
 export function registerIpc(handlers: Handlers): void {
-  ipcMain.handle(
-    'api',
-    async (_event, method: unknown, input: unknown): Promise<ApiResult<unknown>> => {
-      try {
-        if (typeof method !== 'string' || !(method in inputs)) throw new Error('Unknown action')
-        const m = method as Method
-        const parsed = inputs[m].parse(input)
-        // The input was checked against this method's schema just above, so the cast is safe.
-        const run = handlers[m] as (i: unknown) => unknown
-        return { ok: true, data: await run(parsed) }
-      } catch (e) {
-        console.error(`[ipc] ${String(method)} failed:`, e instanceof Error ? e.message : e)
-        return { ok: false, error: toMessage(e) }
-      }
-    }
+  ipcMain.handle('api', (_event, method: unknown, input: unknown) =>
+    dispatch(handlers, method, input)
   )
 }

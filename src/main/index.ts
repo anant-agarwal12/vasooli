@@ -6,6 +6,7 @@ import icon from '../../resources/icon.png?asset'
 import { openDb, type Db } from './db/connection'
 import { getSetting, setSetting, audit } from './db/settings'
 import { registerIpc } from './ipc'
+import { startWeb } from './web'
 import { makeHandlers } from './handlers'
 import { makeRunner } from './runner'
 import { getMode, pausedReason, recoverOnStart, type SchedulerDeps } from './services/scheduler'
@@ -33,7 +34,15 @@ function start(): void {
   let quitting = false
   let timer: ReturnType<typeof setInterval> | null = null
 
+  // `--web`: no window. The screens open in the web browser at a local address instead.
+  const webMode = process.argv.includes('--web')
+  let web: ReturnType<typeof startWeb> | null = null
+
   const show = (): void => {
+    if (web) {
+      void shell.openExternal(web.url)
+      return
+    }
     if (!win) return
     if (win.isMinimized()) win.restore()
     win.show()
@@ -159,17 +168,6 @@ function start(): void {
     if (!safeBackupName(name)) throw new Error('Choose a backup from the list')
     const from = join(backupDir(), name)
     checkBackup(from)
-    const r = await dialog.showMessageBox(win!, {
-      type: 'warning',
-      buttons: ['Restore', 'Cancel'],
-      defaultId: 1,
-      cancelId: 1,
-      title: 'Restore this backup?',
-      message: `Restore ${name}?`,
-      detail:
-        "Everything entered after this backup is replaced. A copy of the current data is kept first. The app restarts, and sending stays paused until you check today's messages."
-    })
-    if (r.response !== 0) return
     backupNow(
       db,
       backupDir(),
@@ -210,50 +208,68 @@ function start(): void {
     runner = makeRunner(d, () => {
       updateTray()
       win?.webContents.send('changed')
+      web?.notify()
     })
 
     // Start with Windows, hidden in the tray. Only for the installed app, never for dev or test runs.
     if (app.isPackaged && !testData)
       app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] })
 
-    registerIpc(
-      makeHandlers({
-        db,
-        now: () => new Date(),
-        previousStart,
-        scheduler: d,
-        changed: () => runner.changed(),
-        saveKey: (name, value) => saveKey(db, name, value),
-        hasKey: (name) => !!readKey(db, name),
-        backups: {
-          list: () => listBackups(backupDir()),
-          now: () => {
-            backupNow(db, backupDir(), `vasooli-${today()}.db`)
-          },
-          restore
+    const handlers = makeHandlers({
+      db,
+      now: () => new Date(),
+      previousStart,
+      scheduler: d,
+      changed: () => runner.changed(),
+      saveKey: (name, value) => saveKey(db, name, value),
+      hasKey: (name) => !!readKey(db, name),
+      backups: {
+        list: () => listBackups(backupDir()),
+        now: () => {
+          backupNow(db, backupDir(), `vasooli-${today()}.db`)
         },
-        openFile: async () => {
-          const r = await dialog.showOpenDialog(win!, {
-            title: 'Choose the Excel sheet',
-            filters: [{ name: 'Excel or CSV', extensions: ['xlsx', 'xls', 'csv'] }],
-            properties: ['openFile']
-          })
-          if (r.canceled || !r.filePaths[0]) return null
-          return { name: basename(r.filePaths[0]), data: await readFile(r.filePaths[0]) }
-        },
-        saveFile: async (defaultName, data) => {
-          const r = await dialog.showSaveDialog(win!, {
-            defaultPath: defaultName,
-            filters: [{ name: 'Excel', extensions: ['xlsx'] }]
-          })
-          if (r.canceled || !r.filePath) return false
-          await writeFile(r.filePath, data)
+        restore
+      },
+      openFile: async () => {
+        // In the browser the page uploads the sheet just before this call.
+        if (web) return web.takeUpload()
+        const r = await dialog.showOpenDialog(win!, {
+          title: 'Choose the Excel sheet',
+          filters: [{ name: 'Excel or CSV', extensions: ['xlsx', 'xls', 'csv'] }],
+          properties: ['openFile']
+        })
+        if (r.canceled || !r.filePaths[0]) return null
+        return { name: basename(r.filePaths[0]), data: await readFile(r.filePaths[0]) }
+      },
+      saveFile: async (defaultName, data) => {
+        if (web) {
+          web.offerDownload({ name: defaultName, data })
           return true
         }
-      })
-    )
+        const r = await dialog.showSaveDialog(win!, {
+          defaultPath: defaultName,
+          filters: [{ name: 'Excel', extensions: ['xlsx'] }]
+        })
+        if (r.canceled || !r.filePath) return false
+        await writeFile(r.filePath, data)
+        return true
+      }
+    })
+    registerIpc(handlers)
 
-    createWindow(process.argv.includes('--hidden'))
+    if (webMode) {
+      const port = Number(process.env['VASOOLI_PORT'] ?? 5199)
+      web = startWeb({
+        port,
+        root: join(__dirname, '../renderer'),
+        handlers: () => handlers,
+        log: console.log
+      })
+      console.log(`[web] open ${web.url} in your browser`)
+      if (!process.argv.includes('--hidden')) show()
+    } else {
+      createWindow(process.argv.includes('--hidden'))
+    }
     const trayIcon = nativeImage.createFromPath(icon)
     if (trayIcon.isEmpty()) console.log('[tray] icon not found')
     tray = new Tray(trayIcon.resize({ width: 16, height: 16 }))

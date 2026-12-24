@@ -43,6 +43,10 @@ A copy of everything is made every day, and the last 14 are kept. To go back to 
 
 ---
 
+# For the owner: starting it as a website
+
+In the project folder, run `npm install` once, then `npm run web`. Your browser opens `http://127.0.0.1:5199/`. Keep the black command window open: closing it stops reminders. The page works only on this PC.
+
 # For the owner: setting up sending
 
 All of this is in **Settings**. Keys are saved with Windows' own encryption and are never shown again.

@@ -56,6 +56,9 @@ describe('5,000 agreements (X5) and Excel export (X2)', () => {
     })
     expect(Date.now() - t).toBeLessThan(10000)
 
+    // Real bytes, which file writes and web downloads both need
+    expect(monthSheet(rows)).toBeInstanceOf(Uint8Array)
+    expect(Buffer.from(monthSheet(rows)).subarray(0, 2).toString()).toBe('PK')
     const month = XLSX.read(monthSheet(rows), { type: 'array', cellDates: true })
     const cells = XLSX.utils.sheet_to_json<unknown[]>(month.Sheets['This month'], { header: 1 })
     expect(cells.length).toBeGreaterThan(1)

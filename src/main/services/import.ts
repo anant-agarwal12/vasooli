@@ -80,7 +80,7 @@ export function blankSheet(): Uint8Array {
   const ws = XLSX.utils.aoa_to_sheet([BLANK_SHEET_COLUMNS])
   ws['!cols'] = BLANK_SHEET_COLUMNS.map((c) => ({ wch: Math.max(12, c.length + 2) }))
   XLSX.utils.book_append_sheet(wb, ws, 'Customers')
-  return XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as Uint8Array
+  return new Uint8Array(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer)
 }
 
 /** Remembered column matches (I2). */
@@ -569,5 +569,5 @@ export function rejectedSheet(sheet: Sheet, preview: ImportPreview): Uint8Array 
   })
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Rejected')
-  return XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as Uint8Array
+  return new Uint8Array(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer)
 }

@@ -56,7 +56,9 @@ function book(name: string, rows: unknown[][]): Uint8Array {
   const wb = XLSX.utils.book_new()
   const ws = XLSX.utils.aoa_to_sheet(rows, { cellDates: true, dateNF: 'dd-mmm-yyyy' })
   XLSX.utils.book_append_sheet(wb, ws, name)
-  return XLSX.write(wb, { type: 'array', bookType: 'xlsx', cellDates: true }) as Uint8Array
+  return new Uint8Array(
+    XLSX.write(wb, { type: 'buffer', bookType: 'xlsx', cellDates: true }) as Buffer
+  )
 }
 
 export function messagesSheet(rows: MessageRow[]): Uint8Array {

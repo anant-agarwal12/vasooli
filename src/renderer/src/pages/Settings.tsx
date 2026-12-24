@@ -159,7 +159,12 @@ function Backups(): React.JSX.Element {
                 <td>
                   <button
                     className="link"
-                    onClick={() => call('backup.restore', { name: b.name }).catch(fail)}
+                    onClick={() => {
+                      const ok = window.confirm(
+                        `Restore ${b.name}?\n\nEverything entered after this backup is replaced. A copy of the current data is kept first. The app restarts, and today's reminders are skipped.`
+                      )
+                      if (ok) call('backup.restore', { name: b.name }).catch(fail)
+                    }}
                   >
                     Restore
                   </button>
