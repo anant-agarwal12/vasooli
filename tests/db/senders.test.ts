@@ -108,6 +108,12 @@ describe('Fast2SMS', () => {
     expect(kind({ return: false, message: 'You do not have sufficient wallet balance' })).toBe(
       'balance'
     )
+    expect(
+      kind(
+        { message: 'You need to complete one transaction of 100 INR or more before using API route.' },
+        400
+      )
+    ).toBe('balance')
     expect(kind({ return: false, message: 'Invalid Numbers' })).toBe('bad_number')
     expect(kind({ return: false, message: 'Something else' })).toBe('rejected')
     expect(kind(null, 502)).toBe('unknown')

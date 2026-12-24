@@ -25,7 +25,8 @@ export function readSendReply(r: { http: number; json: unknown; raw?: string }):
   if (r.http === 401 || r.http === 403 || code === 412 || /auth|api key|authori[sz]/i.test(msg)) {
     return { ok: false, kind: 'auth', reason: msg || 'The Fast2SMS key was refused' }
   }
-  if (code === 416 || /balance|wallet|recharge/i.test(msg)) {
+  // "You need to complete one transaction of 100 INR or more before using API route." (seen live)
+  if (code === 416 || /balance|wallet|recharge|complete one transaction/i.test(msg)) {
     return { ok: false, kind: 'balance', reason: msg || 'Fast2SMS balance is empty' }
   }
   if (j['return'] === false || j['status'] === false) {
