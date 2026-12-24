@@ -1,0 +1,98 @@
+:root {
+  --bg: #ffffff;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --soft: #f6f7f9;
+  --accent: #1d6b4f;
+  --accent-soft: #e6f2ec;
+  --warn: #9a5b00;
+  --warn-soft: #fff4e0;
+  --bad: #b42318;
+  --bad-soft: #fdecea;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1 {
+  font-size: 22px;
+  margin: 0 0 16px;
+}
+h2 {
+  font-size: 17px;
+  margin: 24px 0 10px;
+}
+.muted {
+  color: var(--muted);
+}
+
+/* top bar */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 20px;
+  height: 52px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 1;
+}
+.brand {
+  font-size: 17px;
+  color: var(--accent);
+}
+nav {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+.tab {
+  background: none;
+  border: 0;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tab:hover {
+  background: var(--soft);
+  color: var(--text);
+}
+.tab.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.mode {
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 99px;
+}
+.mode.simulate {
+  background: var(--soft);
+  color: var(--muted);
+}
+.mode.test {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.mode.live {
+  background: var(--accent);
+  color: #fff;
+}
+
+main {
+  padding: 24px 20px 60px;
+  max-width: 1100px;
+}

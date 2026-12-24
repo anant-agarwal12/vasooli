@@ -1,0 +1,22 @@
+node_modules
+dist
+out
+.DS_Store
+.eslintcache
+*.log*
+
+# Never commit customer data, keys or databases
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+backups/
+.env
+.env.*
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+!tests/fixtures/**
+*.docx
