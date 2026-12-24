@@ -2,6 +2,7 @@ import type { Db } from './connection'
 import type { Agreement, AgreementView, InstallmentView } from '../../shared/types'
 import type { AgreementData } from '../../shared/schemas'
 import { emiStatus, type PaymentSource } from '../../core/status'
+import { paymentHistory } from '../services/payments'
 
 export const AGREEMENT_COLUMNS = `id, customer_id AS customerId, agreement_no AS agreementNo, asset_type AS assetType,
   vehicle_no AS vehicleNo, principal_paise AS principalPaise, emi_paise AS emiPaise,
@@ -142,6 +143,7 @@ export function getCustomerAgreements(db: Db, customerId: number, today: string)
   )
   return list.map((a) => ({
     ...a,
+    history: paymentHistory(db, a.id),
     installments: inst
       .filter((i) => i.agreementId === a.id)
       .map(({ agreementId, ...i }) => ({

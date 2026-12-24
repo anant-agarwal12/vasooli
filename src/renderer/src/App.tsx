@@ -5,6 +5,7 @@ import { Customers } from './pages/Customers'
 import { CustomerPage } from './pages/CustomerPage'
 import { Settings } from './pages/Settings'
 import { Import } from './pages/Import'
+import { ThisMonth } from './pages/ThisMonth'
 
 const PAGES = ['This month', 'Customers', 'Import', 'Messages', 'Settings'] as const
 type Page = (typeof PAGES)[number]
@@ -34,6 +35,7 @@ function App(): React.JSX.Element {
   else if (page === 'Customers') body = <Customers open={openCustomer} />
   else if (page === 'Settings') body = <Settings />
   else if (page === 'Import') body = <Import />
+  else if (page === 'This month') body = <ThisMonth open={openCustomer} />
   else body = <p className="muted">Coming soon.</p>
 
   return (

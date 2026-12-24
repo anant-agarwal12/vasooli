@@ -3,6 +3,7 @@ import { call } from '../api'
 import { ErrorText, Field } from '../ui'
 import { useForm, useLoad } from '../util'
 import type { AssetType } from '../../../shared/schemas'
+import { ReminderSettings } from './ReminderSettings'
 
 function CompanyDetails(): React.JSX.Element {
   const [v, bind, setV] = useForm({
@@ -143,6 +144,7 @@ export function Settings(): React.JSX.Element {
   return (
     <>
       <CompanyDetails />
+      <ReminderSettings />
       <AssetTypes />
     </>
   )

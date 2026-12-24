@@ -156,6 +156,12 @@ function Preview(props: {
                     <span className={r.paid.startsWith('Needs') ? 'warn-text' : ''}>{r.paid}</span>
                   )}
                   {r.overdueNow > 0 && <span className="bad-text"> · {r.overdueNow} overdue</span>}
+                  {r.remindersToday > 0 && (
+                    <span className="muted">
+                      {' '}
+                      · {r.remindersToday} {r.remindersToday === 1 ? 'reminder' : 'reminders'} today
+                    </span>
+                  )}
                   {r.differences.map((d) => (
                     <div key={d} className="warn-text">
                       {d}

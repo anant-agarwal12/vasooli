@@ -3,6 +3,8 @@ import { tx, type Db } from '../db/connection'
 import { getAssetTypes, audit } from '../db/settings'
 import { insertCustomer } from '../db/customers'
 import { addAgreement, scheduleFor } from './agreements'
+import { remindersTodayFor } from './reminders'
+import { getReminderSettings } from '../db/reminders'
 import {
   BLANK_SHEET_COLUMNS,
   FIELDS,
@@ -346,6 +348,7 @@ function compare(
 
 function plan(db: Db, sheet: Sheet, mapping: Mapping, today: string): Planned[] {
   const types = getAssetTypes(db)
+  const settings = getReminderSettings(db)
   const index = new Index(db)
   const seen = new Map<string, number>()
   const out: Planned[] = []
@@ -363,7 +366,8 @@ function plan(db: Db, sheet: Sheet, mapping: Mapping, today: string): Planned[] 
       firstDueDate: null,
       lastDueDate: null,
       paid: '',
-      overdueNow: 0
+      overdueNow: 0,
+      remindersToday: 0
     }
     const p = parseRow(row, mapping, types)
     if (Array.isArray(p)) {
@@ -434,12 +438,28 @@ function plan(db: Db, sheet: Sheet, mapping: Mapping, today: string): Planned[] 
         overdueNow = Math.max(0, countDueBefore(s.dueDates, today) - paidResult.count)
       }
     }
+    const remindersToday =
+      paidResult && paidResult.kind !== 'check' && !s.needsCheck
+        ? remindersTodayFor(
+            {
+              id: 0,
+              paused: false,
+              needsCheck: false,
+              unpaid: s.dueDates
+                .slice(paidResult.count)
+                .map((d, k) => ({ id: k + 1, dueDate: d, amountPaise: p.agreement.emiPaise }))
+            },
+            settings,
+            today
+          )
+        : 0
     out.push({
       ...base,
       name: p.customer.name,
       status: 'new',
       paid,
       overdueNow,
+      remindersToday,
       parsed: p,
       paidResult
     })

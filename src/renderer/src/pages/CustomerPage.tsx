@@ -4,6 +4,7 @@ import { Status } from '../ui'
 import { day, phone, rs, useLoad } from '../util'
 import { CustomerForm } from './CustomerForm'
 import { AgreementForm } from './AgreementForm'
+import { EmiAction } from './EmiAction'
 import type { AgreementView } from '../../../shared/types'
 
 export function CustomerPage({ id, back }: { id: number; back: () => void }): React.JSX.Element {
@@ -77,6 +78,7 @@ export function CustomerPage({ id, back }: { id: number; back: () => void }): Re
                   <th>Due date</th>
                   <th>Amount</th>
                   <th>Status</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -88,10 +90,34 @@ export function CustomerPage({ id, back }: { id: number; back: () => void }): Re
                     <td>
                       <Status status={i.status} />
                     </td>
+                    <td>
+                      <EmiAction emi={{ ...i, installmentId: i.id }} today={data.today} pickDate />
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          )}
+          {a.history.length > 0 && (
+            <details className="history">
+              <summary>Payment history</summary>
+              <ul>
+                {a.history.map((h) => (
+                  <li key={h.id}>
+                    EMI {h.seq} ({day(h.dueDate)}):{' '}
+                    {h.source === 'assumed'
+                      ? 'assumed paid'
+                      : `${h.source === 'import' ? 'paid as per the sheet' : `received ${day(h.receivedOn)}`}`}
+                    {h.undoneAt && (
+                      <span className="bad-text">
+                        {' '}
+                        · undone {day(h.undoneAt.slice(0, 10))}: {h.undoReason}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </section>
       ))}

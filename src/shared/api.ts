@@ -4,6 +4,9 @@ import {
   assetTypesSchema,
   companySchema,
   customerSchema,
+  reminderSettingsSchema,
+  templateSchema,
+  type ReminderSettingsData,
   type AssetType,
   type Company
 } from './schemas'
@@ -12,7 +15,9 @@ import type {
   CustomerDetail,
   CustomerRow,
   ImportPreview,
+  MonthRow,
   OldDue,
+  PreviewDay,
   SchedulePreview,
   SheetInfo
 } from './types'
@@ -49,7 +54,23 @@ export const inputs = {
   'oldDues.mark': z.object({
     agreementId: z.number().int().positive(),
     behind: z.number().int().min(0).max(600)
-  })
+  }),
+  'month.list': z.void(),
+  'payments.tick': z.object({
+    installmentId: z.number().int().positive(),
+    receivedOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date: choose a date')
+      .optional()
+  }),
+  'payments.undo': z.object({
+    paymentId: z.number().int().positive(),
+    reason: z.string().trim().min(1, 'Reason: please say why this is being undone').max(300)
+  }),
+  'reminders.get': z.void(),
+  'reminders.save': reminderSettingsSchema,
+  'reminders.preview': reminderSettingsSchema,
+  'templates.save': templateSchema
 }
 
 export type SendMode = 'simulate' | 'test' | 'live'
@@ -75,6 +96,23 @@ export type ApiOutputs = {
   'import.blankSheet': boolean
   'oldDues.list': OldDue[]
   'oldDues.mark': void
+  'month.list': { today: string; rows: MonthRow[] }
+  'payments.tick': void
+  'payments.undo': void
+  'reminders.get': {
+    settings: ReminderSettingsData
+    templates: TemplateView[]
+    activeCustomers: number
+  }
+  'reminders.save': void
+  'reminders.preview': PreviewDay[]
+  'templates.save': void
+}
+
+export type TemplateView = {
+  kind: 'upcoming' | 'due_today' | 'overdue'
+  channel: 'whatsapp' | 'sms'
+  body: string
 }
 
 export type Method = keyof typeof inputs

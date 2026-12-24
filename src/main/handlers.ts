@@ -20,6 +20,16 @@ import {
   type Sheet
 } from './services/import'
 import { listOldDues, markBehind } from './services/oldDues'
+import { tickReceived, undoPayment } from './services/payments'
+import { previewWeek } from './services/reminders'
+import { thisMonth } from './services/thisMonth'
+import {
+  getReminderSettings,
+  getTemplates,
+  saveReminderSettings,
+  saveTemplateBody
+} from './db/reminders'
+import { variableNames } from '../core/templates'
 import { autoMatch, FIELDS, type Mapping } from '../core/columns'
 import { indiaDate } from '../core/dates'
 import type { Handlers } from './ipc'
@@ -37,6 +47,16 @@ export type Context = {
 }
 
 const KNOWN = new Set<string>(FIELDS.map((f) => f.key))
+const KNOWN_VARIABLES = new Set([
+  'customer_name',
+  'emi_amount',
+  'overdue_amount',
+  'asset',
+  'due_date',
+  'company_name',
+  'company_phone',
+  'grievance_contact'
+])
 const toMapping = (m: Record<string, number | null>): Mapping =>
   Object.fromEntries(Object.entries(m).filter(([k]) => KNOWN.has(k))) as Mapping
 
@@ -128,6 +148,43 @@ export function makeHandlers(ctx: Context): Handlers {
     'oldDues.list': () => listOldDues(db),
     'oldDues.mark': ({ agreementId, behind }) => {
       markBehind(db, agreementId, behind, ctx.now())
+      ctx.changed()
+    },
+
+    'month.list': () => ({ today: today(), rows: thisMonth(db, today()) }),
+    'payments.tick': ({ installmentId, receivedOn }) => {
+      tickReceived(db, installmentId, receivedOn ?? today())
+      ctx.changed()
+    },
+    'payments.undo': ({ paymentId, reason }) => {
+      undoPayment(db, paymentId, reason, ctx.now())
+      ctx.changed()
+    },
+
+    'reminders.get': () => ({
+      settings: getReminderSettings(db),
+      templates: getTemplates(db).map(({ kind, channel, body }) => ({ kind, channel, body })),
+      activeCustomers: (
+        db
+          .prepare(
+            `SELECT count(DISTINCT c.id) AS n FROM customers c JOIN agreements a ON a.customer_id = c.id
+             WHERE c.paused = 0 AND a.status = 'active' AND a.needs_check = 0`
+          )
+          .get() as { n: number }
+      ).n
+    }),
+    'reminders.save': (s) => {
+      saveReminderSettings(db, s)
+      ctx.changed()
+    },
+    'reminders.preview': (s) => previewWeek(db, s, today()),
+    'templates.save': ({ kind, channel, body }) => {
+      if (kind === 'overdue' && channel === 'whatsapp') {
+        throw new Error('Overdue reminders never go by WhatsApp')
+      }
+      const unknown = variableNames(body).filter((v) => !KNOWN_VARIABLES.has(v))
+      if (unknown.length) throw new Error(`Unknown word in braces: {${unknown[0]}}`)
+      saveTemplateBody(db, kind, channel, body, variableNames(body).join(','))
       ctx.changed()
     }
   }

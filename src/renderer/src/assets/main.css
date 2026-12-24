@@ -329,3 +329,82 @@ input.narrow {
 .actions.tight {
   margin-top: 0;
 }
+
+.tabs.flat {
+  margin-bottom: 0;
+}
+tr.cont td {
+  border-top: 0;
+}
+button.link.strong {
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+}
+button.tick {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+button.tick:hover {
+  background: var(--accent-soft);
+}
+.inline {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.inline input {
+  width: 180px;
+}
+.inline input.date {
+  width: 150px;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.line {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.line .what {
+  width: 170px;
+  font-weight: 600;
+}
+.line select {
+  width: auto;
+}
+input.short {
+  width: 90px;
+}
+.preview details,
+details.history {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.preview summary,
+details.history summary {
+  cursor: pointer;
+}
+.preview ul,
+details.history ul {
+  margin: 6px 0 4px;
+  padding-left: 22px;
+  color: var(--text);
+}
+details.history {
+  border: 0;
+  margin-top: 8px;
+}
+textarea {
+  resize: vertical;
+}
+.card > .field + .field {
+  margin-top: 14px;
+}

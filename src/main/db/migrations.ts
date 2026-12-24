@@ -184,7 +184,16 @@ export const migrations: string[] = [
     at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     action  TEXT NOT NULL,
     details TEXT NOT NULL DEFAULT ''
-  );`
+  );`,
+
+  // 3: draft message wording (REQUIREMENTS section 7). Overdue has no WhatsApp template on purpose.
+  `INSERT INTO templates (company_id, kind, channel, body, variable_order) VALUES
+    (1, 'upcoming', 'whatsapp', 'Dear {customer_name}, your EMI of Rs {emi_amount} for {asset} is due on {due_date}. Please ignore this if already paid. {company_name} {company_phone}', 'customer_name,emi_amount,asset,due_date,company_name,company_phone'),
+    (1, 'upcoming', 'sms', 'Dear {customer_name}, your EMI of Rs {emi_amount} for {asset} is due on {due_date}. Please ignore this if already paid. {company_name} {company_phone}', 'customer_name,emi_amount,asset,due_date,company_name,company_phone'),
+    (1, 'due_today', 'whatsapp', 'Dear {customer_name}, your EMI of Rs {emi_amount} for {asset} is due today, {due_date}. Please ignore this if already paid. {company_name} {company_phone}', 'customer_name,emi_amount,asset,due_date,company_name,company_phone'),
+    (1, 'due_today', 'sms', 'Dear {customer_name}, your EMI of Rs {emi_amount} for {asset} is due today, {due_date}. Please ignore this if already paid. {company_name} {company_phone}', 'customer_name,emi_amount,asset,due_date,company_name,company_phone'),
+    (1, 'overdue', 'sms', 'Dear {customer_name}, Rs {overdue_amount} for {asset} has not been received as per our records. Please pay or call us on {company_phone}. {company_name} {grievance_contact}', 'customer_name,overdue_amount,asset,company_phone,company_name,grievance_contact');
+  CREATE INDEX payments_installment ON payments(installment_id);`
 ]
 
 export function migrate(db: DatabaseSync): void {

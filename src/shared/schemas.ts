@@ -136,3 +136,53 @@ export type CustomerInput = z.input<typeof customerSchema>
 export type AgreementInput = z.input<typeof agreementSchema>
 export type AgreementData = z.output<typeof agreementSchema>
 export type AssetType = z.output<typeof assetTypesSchema>[number]
+
+export const TIME_CHOICES: string[] = []
+for (let m = 8 * 60; m <= 18 * 60 + 30; m += 30) {
+  TIME_CHOICES.push(
+    `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+  )
+}
+
+export const reminderSettingsSchema = z
+  .object({
+    beforeDays: z.coerce
+      .number()
+      .int()
+      .min(1, 'Days before: 1 to 15')
+      .max(15, 'Days before: 1 to 15'),
+    beforeRepeat: z.enum(['once', 'daily']),
+    onDueDate: z.boolean(),
+    afterEnabled: z.boolean(),
+    afterDays: z.union([z.string(), z.array(z.number())]).transform((v, ctx) => {
+      const list = (
+        Array.isArray(v)
+          ? v
+          : v
+              .split(/[\s,]+/)
+              .filter(Boolean)
+              .map(Number)
+      ).sort((a, b) => a - b)
+      if (list.some((n) => !Number.isInteger(n) || n < 1 || n > 90)) {
+        return fail(ctx, 'Days after: whole numbers from 1 to 90, like 3, 7')
+      }
+      return [...new Set(list)]
+    }),
+    sendTime: z
+      .string()
+      .refine((t) => TIME_CHOICES.includes(t), 'Time: choose between 8:00 am and 6:30 pm'),
+    channels: z.enum(['whatsapp', 'sms', 'both'])
+  })
+  .refine(
+    (s) => !s.afterEnabled || s.afterDays.length > 0,
+    'Days after: enter at least one day, like 3, 7'
+  )
+
+export type ReminderSettingsInput = z.input<typeof reminderSettingsSchema>
+export type ReminderSettingsData = z.output<typeof reminderSettingsSchema>
+
+export const templateSchema = z.object({
+  kind: z.enum(['upcoming', 'due_today', 'overdue']),
+  channel: z.enum(['whatsapp', 'sms']),
+  body: text.min(10, 'Message: too short').max(900, 'Message: too long')
+})

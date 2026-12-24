@@ -49,7 +49,20 @@ export type Agreement = {
   source: 'manual' | 'import'
 }
 
-export type AgreementView = Agreement & { installments: InstallmentView[] }
+export type PaymentEvent = {
+  id: number
+  installmentId: number
+  seq: number
+  dueDate: string
+  amountPaise: number
+  source: 'staff' | 'import' | 'assumed'
+  receivedOn: string | null
+  createdAt: string
+  undoneAt: string | null
+  undoReason: string | null
+}
+
+export type AgreementView = Agreement & { installments: InstallmentView[]; history: PaymentEvent[] }
 
 export type CustomerDetail = {
   today: string
@@ -79,6 +92,8 @@ export type ImportRow = {
   lastDueDate: string | null
   paid: string
   overdueNow: number
+  /** Reminders that would go out today because of this row. */
+  remindersToday: number
 }
 
 export type ImportPreview = {
@@ -104,4 +119,36 @@ export type OldDue = {
   emiPaise: number
   assumedCount: number
   latestDue: string
+}
+
+export type PreviewItem = {
+  agreementId: number
+  customerId: number
+  name: string
+  kind: 'upcoming' | 'due_today' | 'overdue'
+  channel: 'whatsapp' | 'sms'
+  amountPaise: number
+  body: string
+}
+
+export type PreviewDay = { date: string; items: PreviewItem[] }
+
+export type MonthEmi = {
+  installmentId: number
+  dueDate: string
+  amountPaise: number
+  status: EmiStatus
+  paymentId: number | null
+  paidSource: PaymentSource | null
+  receivedOn: string | null
+}
+
+export type MonthRow = {
+  agreementId: number
+  customerId: number
+  name: string
+  mobile: string
+  asset: string
+  paused: number
+  emis: MonthEmi[]
 }
