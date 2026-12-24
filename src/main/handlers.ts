@@ -261,11 +261,11 @@ export function makeHandlers(ctx: Context): Handlers {
       ctx.changed()
     },
     'mode.liveCount': () => {
-      // Customers with a message today: already created, or still to be planned.
+      // Customers who get a real message today: already created, or still to be planned. Simulated ones are not real.
       const done = db
         .prepare(
           `SELECT DISTINCT a.customer_id AS id FROM messages m JOIN agreements a ON a.id = m.agreement_id
-           WHERE m.for_date = ? AND m.status <> 'cancelled'`
+           WHERE m.for_date = ? AND m.status NOT IN ('cancelled', 'simulated')`
         )
         .all(today()) as { id: number }[]
       const people = new Set(done.map((r) => r.id))

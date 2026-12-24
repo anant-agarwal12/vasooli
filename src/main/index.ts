@@ -194,7 +194,9 @@ function start(): void {
     )
 
     createWindow(process.argv.includes('--hidden'))
-    tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 16, height: 16 }))
+    const trayIcon = nativeImage.createFromPath(icon)
+    if (trayIcon.isEmpty()) console.log('[tray] icon not found')
+    tray = new Tray(trayIcon.resize({ width: 16, height: 16 }))
     tray.on('click', show)
     updateTray()
 

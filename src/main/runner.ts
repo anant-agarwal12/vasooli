@@ -35,8 +35,8 @@ export function makeRunner(
       } catch (e) {
         deps.log?.(`[plan] ${(e as Error).message}`)
       }
+      after() // refresh the window now, even while a long send run is going
       if (gateOpen(deps.db, deps.now())) run(() => processQueue(deps))
-      else after()
     }
   }
 }
