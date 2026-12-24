@@ -110,7 +110,9 @@ describe('Fast2SMS', () => {
     )
     expect(
       kind(
-        { message: 'You need to complete one transaction of 100 INR or more before using API route.' },
+        {
+          message: 'You need to complete one transaction of 100 INR or more before using API route.'
+        },
         400
       )
     ).toBe('balance')
