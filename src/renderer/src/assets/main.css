@@ -471,7 +471,7 @@ input.date {
 .note {
   padding: 10px 14px;
   border-radius: 8px;
-  border-left: 3px solid;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   white-space: pre-line;
 }
 .error {
@@ -497,15 +497,14 @@ input.date {
   gap: 14px;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px 10px 16px;
+  padding: 10px 12px 10px 14px;
   margin-bottom: 10px;
   border-radius: 8px;
-  border-left: 3px solid var(--warn);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   background: var(--warn-soft);
   color: var(--warn);
 }
 .banner.bad {
-  border-left-color: var(--bad);
   background: var(--bad-soft);
   color: var(--bad);
 }
