@@ -59,10 +59,14 @@ export function installWebBridge(): void {
       }
     },
     onChanged(listener) {
-      const events = new EventSource(`/events?token=${token()}`)
-      events.onmessage = () => listener()
-      return () => events.close()
+      listeners.add(listener)
+      return () => listeners.delete(listener)
     }
   }
+  // One shared event stream for the whole page. A stream per list used up the browser's
+  // 6 connections to this address, and then button calls waited in a queue.
+  const listeners = new Set<() => void>()
+  const events = new EventSource(`/events?token=${token()}`)
+  events.onmessage = () => listeners.forEach((l) => l())
   ;(window as { api?: Bridge }).api = bridge
 }

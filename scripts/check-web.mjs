@@ -15,6 +15,7 @@ const app = spawn(electronPath, ['.', '--web', '--hidden'], {
   env: { ...process.env, VASOOLI_USER_DATA: data, VASOOLI_PORT: String(port) },
   stdio: 'ignore'
 })
+process.on('exit', () => app.kill()) // also when a step fails
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 for (let i = 0; i < 40; i++) {
   try {
@@ -106,6 +107,28 @@ const file = await page.evaluate(async (t) => {
   }
 }, token)
 console.log('export file:', file.disposition, file.bytes, 'bytes')
+
+// Settings opens many lists at once. Each button must update the page at once, with no
+// switching away and back (the old bug: one event stream per list used up the connections).
+const quick = { timeout: 3000 }
+await page.getByRole('button', { name: 'Settings', exact: true }).click()
+const tests = page.locator('section', { has: page.getByRole('heading', { name: 'Test numbers' }) })
+await tests.getByLabel('Name').fill('Me')
+await tests.getByLabel('Mobile').fill('98765 11111')
+await tests.getByRole('button', { name: 'Add test number' }).click()
+await tests.getByText('Me', { exact: true }).waitFor(quick)
+console.log('settings: test number shows at once: true')
+await page.getByLabel(/Test numbers only/).click()
+await page
+  .locator('header')
+  .getByText(/Test numbers only/)
+  .waitFor(quick)
+console.log('settings: mode badge updates at once: true')
+await page.getByRole('button', { name: 'Pause all sending' }).click()
+await page.getByRole('button', { name: 'Resume sending' }).first().waitFor(quick)
+await page.getByRole('button', { name: 'Resume sending' }).first().click()
+await page.getByRole('button', { name: 'Pause all sending' }).waitFor(quick)
+console.log('settings: pause and resume update at once: true')
 await page.screenshot({ path: join(process.argv[2] ?? tmpdir(), 'web.png'), fullPage: true })
 await browser.close()
 app.kill()

@@ -118,7 +118,10 @@ export function makeHandlers(ctx: Context): Handlers {
       ctx.changed()
     },
     'assetTypes.get': () => getAssetTypes(db),
-    'assetTypes.save': (list) => saveAssetTypes(db, list),
+    'assetTypes.save': (list) => {
+      saveAssetTypes(db, list)
+      ctx.changed()
+    },
 
     'customers.list': ({ q }) => listCustomers(db, q),
     'customers.get': ({ id }) => {
