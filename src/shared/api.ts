@@ -4,7 +4,9 @@ import {
   assetTypesSchema,
   companySchema,
   customerSchema,
+  mobile,
   reminderSettingsSchema,
+  text,
   templateSchema,
   type ReminderSettingsData,
   type AssetType,
@@ -15,8 +17,10 @@ import type {
   CustomerDetail,
   CustomerRow,
   ImportPreview,
+  MessageRow,
   MonthRow,
   OldDue,
+  TestNumber,
   PreviewDay,
   SchedulePreview,
   SheetInfo
@@ -70,11 +74,38 @@ export const inputs = {
   'reminders.get': z.void(),
   'reminders.save': reminderSettingsSchema,
   'reminders.preview': reminderSettingsSchema,
-  'templates.save': templateSchema
+  'templates.save': templateSchema,
+  'messages.list': z.object({
+    date: z.string().max(10),
+    status: z.string().max(20),
+    q: z.string().max(100)
+  }),
+  'messages.retry': id,
+  'messages.markSent': id,
+  'sending.pause': z.object({ paused: z.boolean() }),
+  'mode.liveCount': z.void(),
+  'mode.set': z.object({ mode: z.enum(['simulate', 'test', 'live']), confirm: z.string().max(20) }),
+  'testNumbers.list': z.void(),
+  'testNumbers.add': z.object({
+    name: text.min(1, 'Name: please fill this in'),
+    mobile: mobile('Mobile')
+  }),
+  'testNumbers.remove': id
 }
 
 export type SendMode = 'simulate' | 'test' | 'live'
-export type AppInfo = { mode: SendMode; previousStart: string | null; today: string }
+export type AppInfo = {
+  mode: SendMode
+  previousStart: string | null
+  today: string
+  /** Why sending is paused, or null. */
+  paused: string | null
+  lastRunAt: string | null
+  sendTime: string
+  /** Messages waiting because no sender is set up for this mode. */
+  held: number
+  today_counts: Record<string, number>
+}
 
 export type ApiOutputs = {
   'app.info': AppInfo
@@ -107,6 +138,15 @@ export type ApiOutputs = {
   'reminders.save': void
   'reminders.preview': PreviewDay[]
   'templates.save': void
+  'messages.list': MessageRow[]
+  'messages.retry': void
+  'messages.markSent': void
+  'sending.pause': void
+  'mode.liveCount': { people: number }
+  'mode.set': void
+  'testNumbers.list': TestNumber[]
+  'testNumbers.add': void
+  'testNumbers.remove': void
 }
 
 export type TemplateView = {

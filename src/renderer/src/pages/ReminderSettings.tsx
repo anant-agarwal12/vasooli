@@ -4,18 +4,13 @@ import { ErrorText, Field } from '../ui'
 import { day, rs, useLoad } from '../util'
 import { messagesPerMonth } from '../../../core/reminders'
 import { KIND_LABEL, render, variablesFor } from '../../../core/templates'
-import { TIME_CHOICES, type ReminderSettingsData } from '../../../shared/schemas'
+import type { ReminderSettingsData } from '../../../shared/schemas'
 import type { PreviewDay } from '../../../shared/types'
 import type { TemplateView } from '../../../shared/api'
 
 type Form = Omit<ReminderSettingsData, 'afterDays'> & { afterDays: string }
 
 const CHANNEL = { whatsapp: 'WhatsApp', sms: 'SMS' }
-const timeLabel = (t: string): string => {
-  const [h, m] = t.split(':').map(Number)
-  return `${h > 12 ? h - 12 : h}:${String(m).padStart(2, '0')} ${h >= 12 ? 'pm' : 'am'}`
-}
-
 function Preview({ form }: { form: Form }): React.JSX.Element {
   const [days, setDays] = useState<PreviewDay[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -148,13 +143,14 @@ function Reminders(): React.JSX.Element | null {
         </div>
         <div className="line">
           <span className="what">Time</span>
-          <select value={f.sendTime} onChange={(e) => set({ sendTime: e.target.value })}>
-            {TIME_CHOICES.map((t) => (
-              <option key={t} value={t}>
-                {timeLabel(t)}
-              </option>
-            ))}
-          </select>
+          <input
+            type="time"
+            className="time"
+            min="08:00"
+            max="18:30"
+            value={f.sendTime}
+            onChange={(e) => set({ sendTime: e.target.value })}
+          />
           <span className="muted small">Nothing is ever sent before 8 am or after 7 pm.</span>
         </div>
         <div className="line">

@@ -68,6 +68,7 @@ export type CustomerDetail = {
   today: string
   customer: Customer
   agreements: AgreementView[]
+  messages: MessageRow[]
 }
 
 export type SchedulePreview = {
@@ -152,3 +153,33 @@ export type MonthRow = {
   paused: number
   emis: MonthEmi[]
 }
+
+export type MessageStatus =
+  | 'queued'
+  | 'sending'
+  | 'sent'
+  | 'delivered'
+  | 'read'
+  | 'failed'
+  | 'cancelled'
+  | 'simulated'
+  | 'check_needed'
+
+export type MessageRow = {
+  id: number
+  customerId: number | null
+  name: string
+  mobile: string
+  kind: 'upcoming' | 'due_today' | 'overdue' | 'test'
+  channel: 'whatsapp' | 'sms'
+  senderId: string | null
+  body: string
+  status: MessageStatus
+  error: string | null
+  forDate: string
+  createdAt: string
+  sentAt: string | null
+  attempts: number
+}
+
+export type TestNumber = { id: number; name: string; mobile: string }

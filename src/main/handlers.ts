@@ -30,10 +30,13 @@ import {
   saveTemplateBody
 } from './db/reminders'
 import { variableNames } from '../core/templates'
+import { getMode, heldCount, pausedReason, type SchedulerDeps } from './services/scheduler'
+import { setSetting, audit } from './db/settings'
+import { indiaMinutes } from '../core/dates'
+import type { MessageRow, TestNumber } from '../shared/types'
 import { autoMatch, FIELDS, type Mapping } from '../core/columns'
 import { indiaDate } from '../core/dates'
 import type { Handlers } from './ipc'
-import type { SendMode } from '../shared/api'
 
 export type Context = {
   db: Db
@@ -42,6 +45,7 @@ export type Context = {
   previousStart: string | null
   /** Called after anything that may change who gets a reminder today. */
   changed: () => void
+  scheduler: SchedulerDeps
   openFile: () => Promise<{ name: string; data: Uint8Array } | null>
   saveFile: (defaultName: string, data: Uint8Array) => Promise<boolean>
 }
@@ -73,9 +77,22 @@ export function makeHandlers(ctx: Context): Handlers {
 
   return {
     'app.info': () => ({
-      mode: (getSetting(db, 'mode') ?? 'simulate') as SendMode,
+      mode: getMode(db),
       previousStart: ctx.previousStart,
-      today: today()
+      today: today(),
+      paused: pausedReason(db),
+      lastRunAt: getSetting(db, 'last_run_date') === today() ? getSetting(db, 'last_run_at') : null,
+      sendTime: getReminderSettings(db).sendTime,
+      held: heldCount(ctx.scheduler),
+      today_counts: Object.fromEntries(
+        (
+          db
+            .prepare(
+              'SELECT status, count(*) AS n FROM messages WHERE for_date = ? GROUP BY status'
+            )
+            .all(today()) as { status: string; n: number }[]
+        ).map((r) => [r.status, r.n])
+      )
     }),
     'company.get': () => getCompany(db),
     'company.save': (c) => saveCompany(db, c),
@@ -86,7 +103,21 @@ export function makeHandlers(ctx: Context): Handlers {
     'customers.get': ({ id }) => {
       const customer = getCustomer(db, id)
       if (!customer) throw new Error('Customer not found')
-      return { today: today(), customer, agreements: getCustomerAgreements(db, id, today()) }
+      const messages = db
+        .prepare(
+          `SELECT m.id, a.customer_id AS customerId, m.recipient_name AS name, m.mobile, m.kind, m.channel,
+                  m.sender_id AS senderId, m.body, m.status, m.error, m.for_date AS forDate,
+                  m.created_at AS createdAt, m.sent_at AS sentAt, m.attempts
+           FROM messages m JOIN agreements a ON a.id = m.agreement_id
+           WHERE a.customer_id = ? ORDER BY m.id DESC LIMIT 50`
+        )
+        .all(id) as MessageRow[]
+      return {
+        today: today(),
+        customer,
+        agreements: getCustomerAgreements(db, id, today()),
+        messages
+      }
     },
     'customers.save': ({ id, ...c }) => {
       if (id) {
@@ -178,6 +209,93 @@ export function makeHandlers(ctx: Context): Handlers {
       ctx.changed()
     },
     'reminders.preview': (s) => previewWeek(db, s, today()),
+    'messages.list': ({ date, status, q }) => {
+      const term = q.trim()
+      return db
+        .prepare(
+          `SELECT m.id, a.customer_id AS customerId, m.recipient_name AS name, m.mobile, m.kind, m.channel,
+                  m.sender_id AS senderId, m.body, m.status, m.error, m.for_date AS forDate,
+                  m.created_at AS createdAt, m.sent_at AS sentAt, m.attempts
+           FROM messages m LEFT JOIN agreements a ON a.id = m.agreement_id
+           WHERE (? = '' OR m.for_date = ?) AND (? = '' OR m.status = ?)
+             AND (? = '' OR m.recipient_name LIKE '%' || ? || '%' OR m.mobile LIKE '%' || ? || '%')
+           ORDER BY m.id DESC LIMIT 1000`
+        )
+        .all(
+          date,
+          date,
+          status,
+          status,
+          term,
+          term,
+          term.replace(/\D/g, '') || term
+        ) as MessageRow[]
+    },
+    'messages.retry': ({ id }) => {
+      const m = db
+        .prepare('SELECT status, for_date AS forDate FROM messages WHERE id = ?')
+        .get(id) as { status: string; forDate: string } | undefined
+      if (!m || !['failed', 'check_needed'].includes(m.status)) {
+        throw new Error('Only failed messages or ones that need checking can be sent again')
+      }
+      if (m.forDate !== today() || indiaMinutes(ctx.now()) >= 19 * 60) {
+        throw new Error("Only today's messages can be sent again, before 7 pm")
+      }
+      db.prepare("UPDATE messages SET status = 'queued', error = NULL WHERE id = ?").run(id)
+      audit(db, 'retry', String(id))
+      ctx.changed()
+    },
+    'messages.markSent': ({ id }) => {
+      const r = db
+        .prepare(
+          "UPDATE messages SET status = 'sent', error = 'Marked as sent by staff' WHERE id = ? AND status = 'check_needed'"
+        )
+        .run(id)
+      if (r.changes !== 1) throw new Error('Only messages that need checking can be marked as sent')
+      audit(db, 'mark_sent', String(id))
+      ctx.changed()
+    },
+    'sending.pause': ({ paused }) => {
+      setSetting(db, 'sending_paused', paused ? 'Paused by staff.' : '')
+      audit(db, paused ? 'sending_paused' : 'sending_resumed', 'window')
+      ctx.changed()
+    },
+    'mode.liveCount': () => {
+      // Customers with a message today: already created, or still to be planned.
+      const done = db
+        .prepare(
+          `SELECT DISTINCT a.customer_id AS id FROM messages m JOIN agreements a ON a.id = m.agreement_id
+           WHERE m.for_date = ? AND m.status <> 'cancelled'`
+        )
+        .all(today()) as { id: number }[]
+      const people = new Set(done.map((r) => r.id))
+      for (const item of previewWeek(db, getReminderSettings(db), today())[0].items)
+        people.add(item.customerId)
+      return { people: people.size }
+    },
+    'mode.set': ({ mode, confirm }) => {
+      // The typed confirmation is checked here, not only in the window (M12).
+      if (mode === 'live' && confirm.trim().toUpperCase() !== 'LIVE') {
+        throw new Error('Type LIVE to switch to live sending')
+      }
+      setSetting(db, 'mode', mode)
+      audit(db, 'mode', mode)
+      ctx.changed()
+    },
+    'testNumbers.list': () =>
+      db.prepare('SELECT id, name, mobile FROM test_numbers ORDER BY name').all() as TestNumber[],
+    'testNumbers.add': ({ name, mobile }) => {
+      db.prepare('INSERT OR IGNORE INTO test_numbers (name, mobile) VALUES (?, ?)').run(
+        name,
+        mobile
+      )
+      ctx.changed()
+    },
+    'testNumbers.remove': ({ id }) => {
+      db.prepare('DELETE FROM test_numbers WHERE id = ?').run(id)
+      ctx.changed()
+    },
+
     'templates.save': ({ kind, channel, body }) => {
       if (kind === 'overdue' && channel === 'whatsapp') {
         throw new Error('Overdue reminders never go by WhatsApp')

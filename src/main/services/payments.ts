@@ -47,12 +47,33 @@ export function undoPayment(db: Db, paymentId: number, reason: string, now: Date
   })
 }
 
-/** Cancels queued messages about this EMI. A message already being sent is left to the send-time check. */
+/**
+ * Cancels a queued message. When `freeMarks` is true its reminder marks are removed too, so the
+ * engine decides afresh (for example after the 7 pm cut-off). Use it only when the reason is
+ * something the engine also sees, or the same message would be planned again at once.
+ * Only queued messages are touched: anything that may have reached the provider keeps its marks.
+ */
+export function cancelQueued(db: Db, messageId: number, why: string, freeMarks: boolean): boolean {
+  const r = db
+    .prepare(
+      `UPDATE messages SET status = 'cancelled', error = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE id = ? AND status = 'queued'`
+    )
+    .run(why, messageId)
+  if (r.changes === 1 && freeMarks)
+    db.prepare('DELETE FROM reminder_marks WHERE message_id = ?').run(messageId)
+  return r.changes === 1
+}
+
+/** Stops every queued message about this EMI (P3), including overdue messages that cover it. */
 export function cancelWaiting(db: Db, installmentId: number, why: string): void {
-  db.prepare(
-    `UPDATE messages SET status = 'cancelled', error = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-     WHERE status = 'queued' AND id IN (SELECT message_id FROM reminder_marks WHERE installment_id = ?)`
-  ).run(why, installmentId)
+  const ids = db
+    .prepare(
+      `SELECT id FROM messages WHERE status = 'queued'
+         AND EXISTS (SELECT 1 FROM json_each(messages.installment_ids) WHERE value = ?)`
+    )
+    .all(installmentId) as { id: number }[]
+  for (const m of ids) cancelQueued(db, m.id, why, true)
 }
 
 export function paymentHistory(db: Db, agreementId: number): PaymentEvent[] {

@@ -408,3 +408,65 @@ textarea {
 .card > .field + .field {
   margin-top: 14px;
 }
+input.time {
+  width: 130px;
+}
+
+button.mode {
+  border: 0;
+  font-size: 13px;
+}
+.banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--warn-soft);
+  color: var(--warn);
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+.banner.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.status {
+  margin: 0 0 14px;
+}
+select.auto {
+  width: auto;
+}
+input.date {
+  width: 160px;
+}
+table.log td {
+  vertical-align: top;
+}
+table.log td.body {
+  font-size: 13px;
+  max-width: 420px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.pill.msg-sent,
+.pill.msg-delivered,
+.pill.msg-read {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pill.msg-failed,
+.pill.msg-check_needed {
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-weight: 600;
+}
+.pill.msg-queued,
+.pill.msg-sending {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.field.end {
+  justify-content: flex-end;
+}

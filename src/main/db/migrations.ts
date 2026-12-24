@@ -193,7 +193,11 @@ export const migrations: string[] = [
     (1, 'due_today', 'whatsapp', 'Dear {customer_name}, your EMI of Rs {emi_amount} for {asset} is due today, {due_date}. Please ignore this if already paid. {company_name} {company_phone}', 'customer_name,emi_amount,asset,due_date,company_name,company_phone'),
     (1, 'due_today', 'sms', 'Dear {customer_name}, your EMI of Rs {emi_amount} for {asset} is due today, {due_date}. Please ignore this if already paid. {company_name} {company_phone}', 'customer_name,emi_amount,asset,due_date,company_name,company_phone'),
     (1, 'overdue', 'sms', 'Dear {customer_name}, Rs {overdue_amount} for {asset} has not been received as per our records. Please pay or call us on {company_phone}. {company_name} {grievance_contact}', 'customer_name,overdue_amount,asset,company_phone,company_name,grievance_contact');
-  CREATE INDEX payments_installment ON payments(installment_id);`
+  CREATE INDEX payments_installment ON payments(installment_id);`,
+
+  // 4: every EMI a message is about, as a JSON list. An overdue message covers EMIs that have no
+  // mark yet, so marks alone cannot tell which messages a tick must stop.
+  `ALTER TABLE messages ADD COLUMN installment_ids TEXT NOT NULL DEFAULT '[]';`
 ]
 
 export function migrate(db: DatabaseSync): void {

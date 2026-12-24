@@ -5,6 +5,7 @@ import { day, phone, rs, useLoad } from '../util'
 import { CustomerForm } from './CustomerForm'
 import { AgreementForm } from './AgreementForm'
 import { EmiAction } from './EmiAction'
+import { MessageTable } from './MessageTable'
 import type { AgreementView } from '../../../shared/types'
 
 export function CustomerPage({ id, back }: { id: number; back: () => void }): React.JSX.Element {
@@ -125,6 +126,13 @@ export function CustomerPage({ id, back }: { id: number; back: () => void }): Re
       <button className="primary" onClick={() => setEditing('new')}>
         Add agreement
       </button>
+
+      {data.messages.length > 0 && (
+        <>
+          <h2>Messages</h2>
+          <MessageTable rows={data.messages} today={data.today} />
+        </>
+      )}
     </>
   )
 }

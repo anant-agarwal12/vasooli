@@ -137,12 +137,9 @@ export type AgreementInput = z.input<typeof agreementSchema>
 export type AgreementData = z.output<typeof agreementSchema>
 export type AssetType = z.output<typeof assetTypesSchema>[number]
 
-export const TIME_CHOICES: string[] = []
-for (let m = 8 * 60; m <= 18 * 60 + 30; m += 30) {
-  TIME_CHOICES.push(
-    `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
-  )
-}
+/** Reminders may start from 8:00 am; the last start is 6:30 pm so they finish before 7 pm (R4). */
+export const isSendTime = (t: string): boolean =>
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(t) && t >= '08:00' && t <= '18:30'
 
 export const reminderSettingsSchema = z
   .object({
@@ -168,9 +165,7 @@ export const reminderSettingsSchema = z
       }
       return [...new Set(list)]
     }),
-    sendTime: z
-      .string()
-      .refine((t) => TIME_CHOICES.includes(t), 'Time: choose between 8:00 am and 6:30 pm'),
+    sendTime: z.string().refine(isSendTime, 'Time: choose between 8:00 am and 6:30 pm'),
     channels: z.enum(['whatsapp', 'sms', 'both'])
   })
   .refine(
