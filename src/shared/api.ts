@@ -52,6 +52,10 @@ export const inputs = {
   'agreements.create': agreementSchema,
   'agreements.update': agreementSchema.extend({ id: z.number().int().positive() }),
   'import.choose': z.void(),
+  'import.reread': z.object({
+    sheet: z.string().max(200),
+    headerRow: z.number().int().min(1).max(50)
+  }),
   'import.preview': mapping,
   'import.confirm': mapping,
   'import.saveRejected': z.void(),
@@ -144,6 +148,7 @@ export type ApiOutputs = {
   'agreements.create': { id: number }
   'agreements.update': void
   'import.choose': SheetInfo | null
+  'import.reread': SheetInfo
   'import.preview': ImportPreview
   'import.confirm': ImportPreview
   'import.saveRejected': boolean

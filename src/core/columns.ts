@@ -1,4 +1,9 @@
 // Matching a sheet's columns to the app's fields (I2). Pure logic: no file reading here.
+// Every business keeps its sheet its own way, so headers are matched first and then checked
+// against the values under them; a column with an unknown header can still be found by its values.
+import { parseDate } from './dates'
+import { rupeesToPaise } from './money'
+import { normalizeMobile } from './mobile'
 
 export const FIELDS = [
   {
@@ -14,8 +19,20 @@ export const FIELDS = [
       'partyname',
       'hirer',
       'hirername',
-      'clientname'
+      'clientname',
+      'firstname',
+      'fname',
+      'fullname',
+      'नाम',
+      'ग्राहक',
+      'ग्राहककानाम'
     ]
+  },
+  {
+    key: 'surname',
+    label: 'Surname (added after the name)',
+    required: false,
+    words: ['surname', 'lastname', 'lname', 'familyname']
   },
   {
     key: 'mobile',
@@ -32,7 +49,14 @@ export const FIELDS = [
       'contact',
       'contactno',
       'cell',
-      'whatsapp'
+      'whatsapp',
+      'whatsappno',
+      'contactnumber',
+      'mobile1',
+      'phone1',
+      'मोबाइल',
+      'मोबाइलनंबर',
+      'फोन'
     ]
   },
   {
@@ -58,7 +82,10 @@ export const FIELDS = [
       'regno',
       'registrationno',
       'registrationnumber',
-      'vehicleregno'
+      'vehicleregno',
+      'regnumber',
+      'वाहननंबर',
+      'गाड़ीनंबर'
     ]
   },
   {
@@ -73,7 +100,12 @@ export const FIELDS = [
       'installment',
       'instalment',
       'installmentamount',
-      'monthlyinstallment'
+      'monthlyinstallment',
+      'instalmentamount',
+      'emirs',
+      'किस्त',
+      'किश्त',
+      'ईएमआई'
     ]
   },
   {
@@ -87,13 +119,14 @@ export const FIELDS = [
       'months',
       'noofemis',
       'noofinstallments',
-      'totalemis'
+      'totalemis',
+      'अवधि'
     ]
   },
   {
     key: 'startDate',
     label: 'Start date',
-    required: true,
+    required: false,
     words: [
       'startdate',
       'start',
@@ -101,8 +134,17 @@ export const FIELDS = [
       'agreementdate',
       'disbursaldate',
       'disbursementdate',
+      'financedate',
+      'शुरूकीतारीख',
+      'तारीख',
       'date'
     ]
+  },
+  {
+    key: 'firstEmiDate',
+    label: 'First EMI date',
+    required: false,
+    words: ['firstemidate', 'firstduedate', 'firstemi', 'firstinstallmentdate', 'emistartdate']
   },
   {
     key: 'endDate',
@@ -139,7 +181,7 @@ export const FIELDS = [
     key: 'overdueAmount',
     label: 'Overdue amount',
     required: false,
-    words: ['overdueamount', 'overdue', 'overdueamt', 'arrears', 'pendingamount', 'dueamount']
+    words: ['overdueamount', 'overdue', 'overdueamt', 'arrears', 'arrearsamount']
   },
   {
     key: 'agreementNo',
@@ -154,7 +196,16 @@ export const FIELDS = [
       'accountno',
       'accountnumber',
       'agrno',
-      'contractno'
+      'contractno',
+      'loanaccountno',
+      'loanaccountnumber',
+      'lan',
+      'dealno',
+      'dealnumber',
+      'hpno',
+      'fileno',
+      'loanacno',
+      'acno'
     ]
   },
   {
@@ -192,27 +243,107 @@ export const BLANK_SHEET_COLUMNS = [
   'Address'
 ]
 
+/** Lower case, letters and digits only. Keeps Hindi and other scripts, so their headers stay apart. */
 const norm = (h: unknown): string =>
   String(h ?? '')
+    .normalize('NFKC')
     .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, '')
 
 /** Same headers give the same signature, so a remembered match can be found again. */
 export function signature(headers: unknown[]): string {
   return headers.map(norm).join('|')
 }
 
-/** Best guess at the match. Exact words win over partial ones; each column is used once. */
-export function autoMatch(headers: unknown[]): Mapping {
+// A wrong guess here could send a false overdue message, so these match only on the exact header.
+// Headers like "Date of birth" or "Overdue days" start with a known word but mean something else.
+const NOT_PARTIAL = /birth|dob|days$|age$/
+const EXACT_ONLY = new Set<FieldKey>(['emisPaid', 'paidUpTo', 'overdueAmount'])
+
+type Kind = 'mobile' | 'date' | 'amount' | 'count' | 'vehicle' | 'text'
+const KIND: Partial<Record<FieldKey, Kind>> = {
+  name: 'text',
+  surname: 'text',
+  mobile: 'mobile',
+  altMobile: 'mobile',
+  startDate: 'date',
+  firstEmiDate: 'date',
+  endDate: 'date',
+  paidUpTo: 'date',
+  emi: 'amount',
+  principal: 'amount',
+  overdueAmount: 'amount',
+  tenure: 'count',
+  emisPaid: 'count',
+  vehicleNo: 'vehicle'
+}
+
+const VEHICLE = /^[a-z]{2}\d{1,2}[a-z]{0,3}\d{3,4}$/
+
+/** Does one cell look like this kind of value? Excel dates arrive as day numbers. */
+export function looksLike(kind: Kind, v: unknown): boolean {
+  if (v === null || v === undefined || String(v).trim() === '') return false
+  const t = String(v).trim()
+  switch (kind) {
+    case 'mobile':
+      return normalizeMobile(t.split(/[/,;|&]/)[0]).ok
+    case 'date':
+      return typeof v === 'number' ? v > 20000 && v < 80000 : parseDate(t) !== null
+    case 'amount': {
+      const p = rupeesToPaise(t.replace(/\/-$/, ''))
+      return p !== null && p >= 10000 // at least ₹100
+    }
+    case 'count':
+      return /^\d{1,3}(\s*(months?|m|emis?))?$/i.test(t)
+    case 'vehicle':
+      return VEHICLE.test(t.toLowerCase().replace(/[^a-z0-9]/g, ''))
+    case 'text':
+      return /\p{L}/u.test(t) && !/\d/.test(t) // names have no digits; IDs like C001 do
+  }
+}
+
+/** Share of the filled cells in a column that look right. Null when the column is empty. */
+function fit(kind: Kind, rows: unknown[][], col: number): number | null {
+  const vals = rows.map((r) => r[col]).filter((v) => v !== null && v !== undefined && v !== '')
+  if (!vals.length) return null
+  return vals.filter((v) => looksLike(kind, v)).length / vals.length
+}
+
+export type Match = {
+  mapping: Mapping
+  /** Fields found by their values because the header was not known. Staff should check these. */
+  guessed: FieldKey[]
+}
+
+/**
+ * Best guess at the match. Exact header words win, then headers that start with a word; a
+ * partial match is kept only if the values under it fit. Fields still missing are looked for
+ * by their values. Each column is used once.
+ */
+export function matchSheet(headers: unknown[], rows: unknown[][] = []): Match {
   const cols = headers.map(norm)
+  const sample = rows.filter((r) => r.length).slice(0, 30)
   const used = new Set<number>()
   const mapping: Mapping = {}
+  const guessed: FieldKey[] = []
+  const fits = (k: FieldKey, i: number): boolean => {
+    const kind = KIND[k]
+    if (!kind || !sample.length) return true
+    const f = fit(kind, sample, i)
+    return f === null || f >= 0.6
+  }
   for (const pass of ['exact', 'start'] as const) {
     for (const f of FIELDS) {
       if (mapping[f.key] !== undefined) continue
+      if (pass === 'start' && EXACT_ONLY.has(f.key)) continue
       for (const w of f.words) {
         const i = cols.findIndex(
-          (c, idx) => !used.has(idx) && c !== '' && (pass === 'exact' ? c === w : c.startsWith(w))
+          (c, idx) =>
+            !used.has(idx) &&
+            c !== '' &&
+            (pass === 'exact'
+              ? c === w
+              : c.startsWith(w) && !NOT_PARTIAL.test(c) && fits(f.key, idx))
         )
         if (i >= 0) {
           mapping[f.key] = i
@@ -222,11 +353,36 @@ export function autoMatch(headers: unknown[]): Mapping {
       }
     }
   }
-  return mapping
+  // Headers did not help: find the needed fields by what the column holds.
+  if (sample.length) {
+    const byValues: FieldKey[] = ['mobile', 'emi', 'vehicleNo']
+    for (const k of byValues) {
+      if (mapping[k] !== undefined) continue
+      const kind = KIND[k] as Kind
+      const best = headers
+        .map((_, i) => ({ i, f: used.has(i) ? 0 : (fit(kind, sample, i) ?? 0) }))
+        .filter((c) => c.f >= 0.8)
+      if (best.length === 1) {
+        mapping[k] = best[0].i
+        used.add(best[0].i)
+        guessed.push(k)
+      }
+    }
+  }
+  return { mapping, guessed }
+}
+
+export function autoMatch(headers: unknown[], rows: unknown[][] = []): Mapping {
+  return matchSheet(headers, rows).mapping
 }
 
 /** Sheets often have a title above the header row. Pick the row in the first 10 that matches the most fields. */
 export function findHeaderRow(rows: unknown[][]): number {
+  return headerScore(rows).row
+}
+
+/** The likely header row and how many fields it matched, to compare sheets in one file. */
+export function headerScore(rows: unknown[][]): { row: number; score: number } {
   let best = 0
   let bestScore = -1
   for (let r = 0; r < Math.min(10, rows.length); r++) {
@@ -236,11 +392,15 @@ export function findHeaderRow(rows: unknown[][]): number {
       bestScore = score
     }
   }
-  return best
+  return { row: best, score: Math.max(0, bestScore) }
 }
 
+const has = (m: Mapping, k: FieldKey): boolean => m[k] !== undefined && m[k] !== null
+
+/** Fields still needed. A start date or a first EMI date will do. */
 export function missingRequired(mapping: Mapping): string[] {
-  return FIELDS.filter(
-    (f) => f.required && (mapping[f.key] === undefined || mapping[f.key] === null)
-  ).map((f) => f.label)
+  const out: string[] = FIELDS.filter((f) => f.required && !has(mapping, f.key)).map((f) => f.label)
+  if (!has(mapping, 'startDate') && !has(mapping, 'firstEmiDate'))
+    out.push('Start date or First EMI date')
+  return out
 }

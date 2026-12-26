@@ -244,6 +244,100 @@ write(
   { dateCols: [6], title: 'Demo Finance - customer list' }
 )
 
+// Another business's own layout: a summary tab first, title rows, first name and surname,
+// a phone column with an unknown header, two numbers in one cell, "5,000/-" amounts,
+// "12 months", a first EMI date instead of a start date, and columns that must not be used
+// (date of birth, overdue days, outstanding). Tests run with today = 2027-02-01.
+{
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.aoa_to_sheet([
+      ['Branch summary'],
+      ['Branch', 'Loans', 'Collected'],
+      ['Pune', 3, 15000]
+    ]),
+    'Summary'
+  )
+  const loans = XLSX.utils.aoa_to_sheet([
+    ['Demo Motors Finance'],
+    ['Loan book as on 31-Jan-2027'],
+    [
+      'Sr',
+      'Loan A/c No',
+      'First Name',
+      'Surname',
+      'Ph / WhatsApp',
+      'Date of Birth',
+      'Customer ID',
+      'Reg. Number',
+      'EMI (Rs.)',
+      'Period',
+      'First EMI Date',
+      'Overdue Days',
+      'Outstanding',
+      'Branch'
+    ],
+    [
+      1,
+      'LN-101',
+      'Meena',
+      'Demo',
+      '98765 00101',
+      '12/03/1985',
+      'C001',
+      'MH 12 AB 0101',
+      '5,000/-',
+      '12 months',
+      '10/10/2026',
+      45,
+      40000,
+      'Pune'
+    ],
+    [
+      2,
+      'LN-102',
+      'Nitin',
+      'Sample',
+      '9876500102 / 9876500202',
+      '01/01/1990',
+      'C002',
+      'MH12AB0102',
+      'Rs. 4,500',
+      '24 months',
+      '15/11/2026',
+      0,
+      90000,
+      'Pune'
+    ],
+    [
+      3,
+      'LN-103',
+      'Omkar',
+      'Test',
+      '+91 98765 00103',
+      '05/06/1979',
+      'C003',
+      'MH12AB0103',
+      '6000',
+      '2 years',
+      '05/01/2027',
+      12,
+      130000,
+      'Nashik'
+    ]
+  ])
+  XLSX.utils.book_append_sheet(wb, loans, 'Loans')
+  writeFileSync(`${dir}/other-layout.xlsx`, XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }))
+}
+
+// Hindi headings.
+write('hindi.xlsx', [
+  ['नाम', 'मोबाइल', 'गाड़ी नंबर', 'किस्त', 'अवधि', 'शुरू की तारीख'],
+  ['पूजा डेमो', '9876500301', 'MH12CD0301', 3000, 12, '2027-01-07'],
+  ['राहुल टेस्ट', '9876500302', 'MH12CD0302', 3500, 18, '2027-01-09']
+])
+
 // 5,000 agreements for the speed test.
 const big = [HEAD]
 for (let i = 0; i < 5000; i++) {

@@ -42,8 +42,8 @@ import { getSendingSetup, saveSendingSetup } from './db/sendingSetup'
 import { render, variablesFor } from '../core/templates'
 import { setSetting, audit } from './db/settings'
 import { indiaMinutes } from '../core/dates'
-import type { TestNumber } from '../shared/types'
-import { autoMatch, FIELDS, type Mapping } from '../core/columns'
+import type { SheetInfo, TestNumber } from '../shared/types'
+import { matchSheet, FIELDS, type Mapping } from '../core/columns'
 import { indiaDate } from '../core/dates'
 import type { Handlers } from './ipc'
 
@@ -86,7 +86,27 @@ export function makeHandlers(ctx: Context): Handlers {
   const today = (): string => indiaDate(ctx.now())
   // The sheet being imported stays in the main process; the window only sees a summary.
   let sheet: Sheet | null = null
+  let file: { name: string; data: Uint8Array } | null = null
   let lastPreview: ReturnType<typeof previewImport> | null = null
+  const openSheet = (choice?: { sheet: string; headerRow: number }): SheetInfo => {
+    if (!file) throw new Error('Choose the file again')
+    sheet = readSheet(file.data, file.name, choice)
+    lastPreview = null
+    const remembered = rememberedMapping(db, sheet.headers)
+    const match = matchSheet(sheet.headers, sheet.rows)
+    return {
+      fileName: sheet.fileName,
+      sheetNames: sheet.sheetNames,
+      sheetName: sheet.sheetName,
+      headerRow: sheet.headerRow,
+      headers: sheet.headers,
+      sample: sheet.sample,
+      mapping: remembered ?? match.mapping,
+      guessed: remembered ? [] : match.guessed,
+      remembered: !!remembered,
+      rowCount: sheet.rows.filter((r) => r.length).length
+    }
+  }
   const needSheet = (): Sheet => {
     if (!sheet) throw new Error('Choose a file first')
     return sheet
@@ -163,19 +183,14 @@ export function makeHandlers(ctx: Context): Handlers {
     },
 
     'import.choose': async () => {
-      const file = await ctx.openFile()
-      if (!file) return null
-      sheet = readSheet(file.data, file.name)
-      lastPreview = null
-      const remembered = rememberedMapping(db, sheet.headers)
-      return {
-        fileName: sheet.fileName,
-        headers: sheet.headers,
-        sample: sheet.sample,
-        mapping: remembered ?? autoMatch(sheet.headers),
-        remembered: !!remembered,
-        rowCount: sheet.rows.filter((r) => r.length).length
-      }
+      const chosen = await ctx.openFile()
+      if (!chosen) return null
+      file = chosen
+      return openSheet()
+    },
+    'import.reread': (choice) => {
+      if (!file) throw new Error('Choose the file again')
+      return openSheet(choice)
     },
     'import.preview': ({ mapping }) => {
       lastPreview = previewImport(db, needSheet(), toMapping(mapping), today())

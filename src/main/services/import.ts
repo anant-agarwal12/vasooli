@@ -8,12 +8,12 @@ import { getReminderSettings } from '../db/reminders'
 import {
   BLANK_SHEET_COLUMNS,
   FIELDS,
-  findHeaderRow,
+  headerScore,
   signature,
   type FieldKey,
   type Mapping
 } from '../../core/columns'
-import { fromExcelSerial } from '../../core/dates'
+import { fromExcelSerial, monthDate, parseDate, parts } from '../../core/dates'
 import { paidFromSheet, type PaidResult } from '../../core/paid'
 import { countDueBefore } from '../../core/schedule'
 import { formatRupees } from '../../core/money'
@@ -30,6 +30,11 @@ import type { ImportPreview, ImportRow } from '../../shared/types'
 
 export type Sheet = {
   fileName: string
+  /** Every sheet in the file, and the one being read. */
+  sheetNames: string[]
+  sheetName: string
+  /** Row number (1-based, as Excel shows it) of the headings. */
+  headerRow: number
   headers: string[]
   rows: unknown[][]
   firstRow: number
@@ -37,20 +42,50 @@ export type Sheet = {
   sample: string[][]
 }
 
-/** Reads the first sheet of an .xlsx, .xls or .csv file (I1). */
-export function readSheet(data: Uint8Array, fileName: string): Sheet {
+type Grid = { raw: unknown[][]; shown: string[][] }
+
+function grid(ws: XLSX.WorkSheet): Grid {
+  const opts = { header: 1 as const, defval: null, blankrows: true }
+  return {
+    raw: XLSX.utils.sheet_to_json<unknown[]>(ws, { ...opts, raw: true }),
+    shown: XLSX.utils.sheet_to_json<string[]>(ws, { ...opts, raw: false, defval: '' })
+  }
+}
+
+/**
+ * Reads an .xlsx, .xls or .csv file (I1). Workbooks often open on a summary tab, so without a
+ * choice the sheet whose headings match the most fields is used. Staff can pick another sheet
+ * or heading row.
+ */
+export function readSheet(
+  data: Uint8Array,
+  fileName: string,
+  choice: { sheet?: string; headerRow?: number } = {}
+): Sheet {
   const isCsv = /\.csv$/i.test(fileName)
   // CSV is read as plain text so that 05/01/2027 is never turned into 1 May by a US date guess.
   const wb = XLSX.read(data, { type: 'array', raw: isCsv, dense: true })
-  const ws = wb.Sheets[wb.SheetNames[0]]
-  if (!ws) throw new Error('This file has no sheets')
-  const all = XLSX.utils.sheet_to_json<unknown[]>(ws, {
-    header: 1,
-    raw: true,
-    defval: null,
-    blankrows: true
-  })
-  const h = findHeaderRow(all)
+  if (!wb.SheetNames.length) throw new Error('This file has no sheets')
+  let sheetName = choice.sheet && wb.Sheets[choice.sheet] ? choice.sheet : ''
+  let g: Grid | null = null
+  if (!sheetName) {
+    let best = -1
+    for (const name of wb.SheetNames) {
+      const candidate = grid(wb.Sheets[name])
+      const { score } = headerScore(candidate.raw)
+      if (score > best) {
+        best = score
+        sheetName = name
+        g = candidate
+      }
+    }
+  }
+  g ??= grid(wb.Sheets[sheetName])
+  const all = g.raw
+  const h =
+    choice.headerRow && choice.headerRow >= 1 && choice.headerRow <= all.length
+      ? choice.headerRow - 1
+      : headerScore(all).row
   const headers = (all[h] ?? []).map((c) => String(c ?? '').trim())
   const rows: unknown[][] = []
   let firstRow = h + 2
@@ -63,16 +98,19 @@ export function readSheet(data: Uint8Array, fileName: string): Sheet {
       rows.push([]) // keep row numbers matching the sheet; skipped below
     }
   }
-  const shown = XLSX.utils.sheet_to_json<string[]>(ws, {
-    header: 1,
-    raw: false,
-    defval: '',
-    blankrows: true
-  })
-  const sample = shown
+  const sample = g.shown
     .slice(firstRow - 1, firstRow + 2)
     .map((r) => headers.map((_, i) => String(r[i] ?? '')))
-  return { fileName, headers, rows, firstRow, sample }
+  return {
+    fileName,
+    sheetNames: wb.SheetNames,
+    sheetName,
+    headerRow: h + 1,
+    headers,
+    rows,
+    firstRow,
+    sample
+  }
 }
 
 export function blankSheet(): Uint8Array {
@@ -125,6 +163,14 @@ function dateText(v: unknown): string | null {
   return String(v)
 }
 
+/** '12 months', '12 EMIs' -> '12'; '2 years' -> '24'. Anything else is left for the check to reject. */
+function months(t: string): string {
+  const r =
+    /^(\d+)\s*(months?|mths?|m|emis?|installments?|instalments?|(years?|yrs?|y))?\.?$/i.exec(t)
+  if (!r) return t
+  return r[3] ? String(Number(r[1]) * 12) : r[1]
+}
+
 function issues(e: { issues: { message: string }[] }): string[] {
   return e.issues.map((i) => i.message)
 }
@@ -141,10 +187,16 @@ function parseRow(
   }
   const reasons: string[] = []
 
+  // One cell sometimes holds two numbers, like "98765 43210 / 91234 56789": the second is
+  // used as the second mobile when the sheet has no column for it.
+  const phones = (typeof get('mobile') === 'number' ? String(get('mobile')) : str('mobile'))
+    .split(/[/,;|&]|\bor\b/i)
+    .map((t) => t.trim())
+    .filter(Boolean)
   const c = customerSchema.safeParse({
-    name: str('name'),
-    mobile: typeof get('mobile') === 'number' ? String(get('mobile')) : str('mobile'),
-    altMobile: str('altMobile'),
+    name: [str('name'), str('surname')].filter(Boolean).join(' '),
+    mobile: phones[0] ?? '',
+    altMobile: str('altMobile') || (phones[1] ?? ''),
     address: str('address'),
     notes: ''
   })
@@ -160,14 +212,23 @@ function parseRow(
     const known = types.find((t) => t.name.toLowerCase() === assetType.toLowerCase())
     if (known) assetType = known.name
   }
-  const due = get('dueDate')
+  let due = get('dueDate')
+  let startDate = dateText(get('startDate')) ?? ''
+  // Some sheets give the first EMI date instead of a start date. The start is then one month
+  // before it, and EMIs fall on the first EMI's day, so the schedule comes out the same.
+  const firstEmi = parseDate(dateText(get('firstEmiDate')) ?? '')
+  if (!startDate && firstEmi) {
+    const f = parts(firstEmi)
+    startDate = monthDate(f.y, f.m, -1, f.d)
+    if (due === null) due = f.d
+  }
   const a = agreementRowSchema.safeParse({
     assetType,
     vehicleNo: vehicleText,
     emiPaise: str('emi'),
-    startDate: dateText(get('startDate')) ?? '',
+    startDate,
     endDate: dateText(get('endDate')),
-    tenureMonths: str('tenure'),
+    tenureMonths: months(str('tenure')),
     dueDay: typeof due === 'number' && due > 31 ? dateText(due) : due === null ? null : String(due),
     agreementNo: str('agreementNo'),
     principalPaise: str('principal')
@@ -177,7 +238,7 @@ function parseRow(
     reasons.push('Vehicle number: missing for a vehicle')
   }
 
-  const emisPaid = optionalWhole('EMIs paid', 600).safeParse(str('emisPaid'))
+  const emisPaid = optionalWhole('EMIs paid', 600).safeParse(months(str('emisPaid')))
   const paidUpTo = optionalDate('Paid up to').safeParse(dateText(get('paidUpTo')))
   const overdue = optionalRupees('Overdue amount').safeParse(str('overdueAmount'))
   for (const r of [emisPaid, paidUpTo, overdue]) if (!r.success) reasons.push(...issues(r.error))

@@ -104,9 +104,15 @@ export type ImportPreview = {
 
 export type SheetInfo = {
   fileName: string
+  sheetNames: string[]
+  sheetName: string
+  /** Row of the headings, as Excel numbers it. */
+  headerRow: number
   headers: string[]
   sample: string[][]
   mapping: Partial<Record<string, number | null>>
+  /** Fields found by their values, not their header: staff should check these. */
+  guessed: string[]
   remembered: boolean
   rowCount: number
 }
