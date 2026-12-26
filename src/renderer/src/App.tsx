@@ -3,13 +3,21 @@ import { call } from './api'
 import { useLoad } from './util'
 import { Customers } from './pages/Customers'
 import { CustomerPage } from './pages/CustomerPage'
-import { CompanyDetails, Settings } from './pages/Settings'
+import { CompanyDetails, Settings, type Part } from './pages/Settings'
+import { Icon, type IconName } from './ui'
 import { Import } from './pages/Import'
 import { ThisMonth } from './pages/ThisMonth'
 import { Messages } from './pages/Messages'
 import type { AppInfo } from '../../shared/api'
 
 const PAGES = ['This month', 'Customers', 'Import', 'Messages', 'Settings'] as const
+const PAGE_ICON: Record<(typeof PAGES)[number], IconName> = {
+  'This month': 'month',
+  Customers: 'customers',
+  Import: 'import',
+  Messages: 'messages',
+  Settings: 'settings'
+}
 type Page = (typeof PAGES)[number]
 
 const MODE_LABEL = {
@@ -26,7 +34,11 @@ const clock = (iso: string): string =>
   })
 
 /** Sending status, always on top: what went today, and anything that needs a person. */
-function StatusLine({ info, go }: { info: AppInfo; go: (p: Page) => void }): React.JSX.Element {
+function StatusLine(props: {
+  info: AppInfo
+  go: (p: Page, part?: Part) => void
+}): React.JSX.Element {
+  const { info, go } = props
   const c = info.today_counts
   const sent = (c.sent ?? 0) + (c.delivered ?? 0) + (c.read ?? 0) + (c.simulated ?? 0)
   const [h, m] = info.sendTime.split(':').map(Number)
@@ -53,7 +65,7 @@ function StatusLine({ info, go }: { info: AppInfo; go: (p: Page) => void }): Rea
             {info.waiting.noTemplate} reminders are waiting for a template ID. Add it in Settings,
             under Reminders.
           </span>
-          <button onClick={() => go('Settings')}>Open settings</button>
+          <button onClick={() => go('Settings', 'Reminders')}>Add template IDs</button>
         </div>
       )}
       {info.waiting.overLimit > 0 && (
@@ -84,10 +96,12 @@ function StatusLine({ info, go }: { info: AppInfo; go: (p: Page) => void }): Rea
 function App(): React.JSX.Element {
   const [page, setPage] = useState<Page>('This month')
   const [customerId, setCustomerId] = useState<number | null>(null)
+  const [part, setPart] = useState<Part>('Sending')
   const [info] = useLoad(() => call('app.info'), [])
 
-  const go = (p: Page): void => {
+  const go = (p: Page, settingsPart: Part = 'Sending'): void => {
     setPage(p)
+    setPart(settingsPart)
     setCustomerId(null)
   }
   const openCustomer = (id: number): void => {
@@ -120,13 +134,16 @@ function App(): React.JSX.Element {
   let body: React.JSX.Element
   if (customerId) body = <CustomerPage id={customerId} back={() => setCustomerId(null)} />
   else if (page === 'Customers') body = <Customers open={openCustomer} />
-  else if (page === 'Settings') body = <Settings />
+  else if (page === 'Settings') body = <Settings part={part} setPart={setPart} />
   else if (page === 'Import') body = <Import />
   else if (page === 'Messages') body = <Messages />
-  else body = <ThisMonth open={openCustomer} />
+  else body = <ThisMonth open={openCustomer} go={go} />
 
   return (
     <div className="shell">
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
       <header className="side">
         <p className="wordmark">
           Vasooli <span lang="hi">वसूली</span>
@@ -139,17 +156,19 @@ function App(): React.JSX.Element {
               aria-current={p === page ? 'page' : undefined}
               onClick={() => go(p)}
             >
+              <Icon name={PAGE_ICON[p]} />
               {p}
             </button>
           ))}
         </nav>
+        {info?.companyName && <p className="company">{info.companyName}</p>}
         {info && (
           <button className={`mode ${info.mode}`} onClick={() => go('Settings')}>
             {MODE_LABEL[info.mode]}
           </button>
         )}
       </header>
-      <main>
+      <main id="main" tabIndex={-1}>
         {!customerId && <h1>{page}</h1>}
         {info && <StatusLine info={info} go={go} />}
         {body}

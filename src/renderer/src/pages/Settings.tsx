@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
-import { ErrorText, Field } from '../ui'
+import { ErrorText, Field, Flash } from '../ui'
+import { confirmDialog, useFlash } from '../feedback'
 import { useForm, useLoad } from '../util'
 import type { AssetType } from '../../../shared/schemas'
 import { ReminderSettings } from './ReminderSettings'
@@ -16,7 +17,7 @@ export function CompanyDetails(): React.JSX.Element {
     grievanceEmail: '',
     grievanceAddress: ''
   })
-  const [msg, setMsg] = useState<string | null>(null)
+  const [saved, flash] = useFlash()
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     call('company.get').then(setV)
@@ -27,7 +28,7 @@ export function CompanyDetails(): React.JSX.Element {
     call('company.save', v)
       .then(() => {
         setError(null)
-        setMsg('Saved')
+        flash('Saved')
       })
       .catch((err: Error) => setError(err.message))
   }
@@ -67,7 +68,7 @@ export function CompanyDetails(): React.JSX.Element {
         <button className="primary" type="submit">
           Save
         </button>
-        {msg && <span className="muted">{msg}</span>}
+        <Flash text={saved} />
       </div>
     </form>
   )
@@ -159,12 +160,16 @@ function Backups(): React.JSX.Element {
                 <td>
                   <button
                     className="link"
-                    onClick={() => {
-                      const ok = window.confirm(
-                        `Restore ${b.name}?\n\nEverything entered after this backup is replaced. A copy of the current data is kept first. The app restarts, and today's reminders are skipped.`
-                      )
-                      if (ok) call('backup.restore', { name: b.name }).catch(fail)
-                    }}
+                    onClick={() =>
+                      void confirmDialog({
+                        title: `Restore ${b.name}?`,
+                        text: "Everything entered after this backup is replaced. A copy of the current data is kept first. The app restarts, and today's reminders are skipped.",
+                        confirm: 'Restore',
+                        danger: true
+                      }).then((ok) => {
+                        if (ok) call('backup.restore', { name: b.name }).catch(fail)
+                      })
+                    }
                   >
                     Restore
                   </button>
@@ -189,10 +194,10 @@ const PARTS = {
   'Asset types': AssetTypes,
   Backup: Backups
 }
-type Part = keyof typeof PARTS
+export type Part = keyof typeof PARTS
 
-export function Settings(): React.JSX.Element {
-  const [part, setPart] = useState<Part>('Sending')
+export function Settings(props: { part: Part; setPart: (p: Part) => void }): React.JSX.Element {
+  const { part, setPart } = props
   const Shown = PARTS[part]
   return (
     <>

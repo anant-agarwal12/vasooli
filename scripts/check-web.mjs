@@ -69,6 +69,18 @@ await page
   .waitFor()
 console.log('import opened the sheet: true')
 
+// Another business's layout: data on the second tab, unknown phone header, first EMI date.
+await page.getByRole('button', { name: 'Choose another file' }).click()
+const chooser2 = page.waitForEvent('filechooser')
+await page.getByRole('button', { name: /Choose file/ }).click()
+await (await chooser2).setFiles('tests/fixtures/other-layout.xlsx')
+await page.getByText('Found by its values. Please check.').waitFor()
+console.log('other layout: data tab picked:', await page.getByLabel('Sheet').inputValue())
+await page.getByRole('button', { name: 'Next: preview' }).click()
+await page.getByRole('button', { name: 'Save 3 rows' }).click()
+await page.getByText('Import finished').waitFor()
+console.log('other layout: 3 agreements imported: true')
+
 await page.getByRole('button', { name: 'Messages', exact: true }).click()
 // The export button: the page fetches the file once, then the link stops working.
 const token = await page.evaluate(
@@ -140,6 +152,19 @@ for (const p of ['This month', 'Customers', 'Import', 'Messages', 'Settings']) {
   await page.locator('main h1', { hasText: p }).waitFor(quick)
 }
 console.log('every page and settings tab opens: true')
+
+// Saving shows a note, and restoring a backup asks in the page first; Cancel changes nothing.
+await page.getByRole('tab', { name: 'Company' }).click()
+await page.getByRole('button', { name: 'Save' }).click()
+await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor(quick)
+console.log('saving shows "Saved": true')
+await page.getByRole('tab', { name: 'Backup' }).click()
+await page.getByRole('button', { name: 'Restore' }).first().click()
+const dialog = page.locator('dialog.confirm')
+await dialog.getByRole('heading').waitFor(quick)
+await dialog.getByRole('button', { name: 'Cancel' }).click()
+await dialog.waitFor({ state: 'detached', timeout: 3000 })
+console.log('restore asks first, cancel closes: true')
 await page.screenshot({ path: join(process.argv[2] ?? tmpdir(), 'web.png'), fullPage: true })
 await page.setViewportSize({ width: 760, height: 900 })
 await page.getByRole('button', { name: 'This month', exact: true }).click()

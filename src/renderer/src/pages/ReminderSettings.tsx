@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
-import { ErrorText, Field } from '../ui'
+import { ErrorText, Field, Flash } from '../ui'
+import { useFlash } from '../feedback'
 import { day, rs, useLoad } from '../util'
 import { messagesPerMonth } from '../../../core/reminders'
 import { KIND_LABEL, render, variablesFor } from '../../../core/templates'
@@ -59,11 +60,10 @@ function Reminders(): React.JSX.Element | null {
   const [data] = useLoad(() => call('reminders.get'), [])
   const [form, setForm] = useState<Form | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
+  const [saved, flash] = useFlash()
   if (!data) return null
   const f: Form = form ?? { ...data.settings, afterDays: data.settings.afterDays.join(', ') }
   const set = (patch: Partial<Form>): void => {
-    setSaved(false)
     setForm({ ...f, ...patch })
   }
   const perCustomer = messagesPerMonth({ ...f, afterDays: [] })
@@ -72,7 +72,7 @@ function Reminders(): React.JSX.Element | null {
     call('reminders.save', f)
       .then(() => {
         setError(null)
-        setSaved(true)
+        flash('Saved')
       })
       .catch((e: Error) => setError(e.message))
   }
@@ -177,7 +177,7 @@ function Reminders(): React.JSX.Element | null {
         <button className="primary" onClick={save}>
           Save
         </button>
-        {saved && <span className="muted">Saved</span>}
+        <Flash text={saved} />
       </div>
       <h2>Next 7 days with these settings</h2>
       <Preview form={f} />
@@ -212,7 +212,8 @@ function TemplateBox(props: {
   const { t } = props
   const [body, setBody] = useState(t.body)
   const [templateId, setTemplateId] = useState(t.providerTemplateId)
-  const [msg, setMsg] = useState<string | null>(null)
+  const [saved, flash] = useFlash()
+  const [error, setError] = useState<string | null>(null)
   const sample = render(
     body,
     variablesFor(
@@ -227,40 +228,52 @@ function TemplateBox(props: {
       props.company
     )
   )
+  const changed = body !== t.body || templateId !== t.providerTemplateId
   return (
-    <Field label={`${KIND_LABEL[t.kind]} · ${CHANNEL[t.channel]}`}>
-      <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
-      <small className="muted">Example: {sample}</small>
-      <span className="inline">
+    <details className="template">
+      <summary>
+        <span className="what">
+          {KIND_LABEL[t.kind]} <span className="muted">by {CHANNEL[t.channel]}</span>
+        </span>
+        <span className="muted small clip">{body}</span>
+      </summary>
+      <Field label="Wording">
+        <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
+        <small className="muted">Example: {sample}</small>
+      </Field>
+      <Field
+        label={t.channel === 'sms' ? 'DLT template ID' : 'Approved template ID or name'}
+        hint={t.channel === 'sms' ? 'Needed for Live sending only.' : undefined}
+      >
         <input
           className="template-id"
-          placeholder={
-            t.channel === 'sms' ? 'DLT template ID (Live only)' : 'Approved template ID or name'
-          }
           value={templateId}
           onChange={(e) => setTemplateId(e.target.value)}
         />
-      </span>
-      <span className="actions tight">
-        {(body !== t.body || templateId !== t.providerTemplateId) && (
-          <button
-            onClick={() =>
-              call('templates.save', {
-                kind: t.kind,
-                channel: t.channel,
-                body,
-                providerTemplateId: templateId
+      </Field>
+      <div className="actions">
+        <button
+          disabled={!changed}
+          onClick={() =>
+            call('templates.save', {
+              kind: t.kind,
+              channel: t.channel,
+              body,
+              providerTemplateId: templateId
+            })
+              .then(() => {
+                setError(null)
+                flash('Saved')
               })
-                .then(() => setMsg('Saved'))
-                .catch((e: Error) => setMsg(e.message))
-            }
-          >
-            Save wording
-          </button>
-        )}
-        {msg && <span className="muted small">{msg}</span>}
-      </span>
-    </Field>
+              .catch((e: Error) => setError(e.message))
+          }
+        >
+          Save wording
+        </button>
+        <Flash text={saved} />
+      </div>
+      <ErrorText text={error} />
+    </details>
   )
 }
 

@@ -73,7 +73,7 @@ const before = await page.locator('.preview').innerText()
 await page.getByRole('button', { name: 'This month', exact: true }).click()
 await page.getByRole('button', { name: /^Overdue \d+/ }).click()
 for (let i = 0; i < 2; i++) {
-  await page.getByRole('button', { name: '✓ Received' }).first().click()
+  await page.getByRole('button', { name: 'Received', exact: true }).first().click()
   await page.waitForTimeout(300)
 }
 await page.getByRole('button', { name: /^All \d+/ }).click()

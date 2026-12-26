@@ -26,7 +26,7 @@ export function Customers({ open }: { open: (id: number) => void }): React.JSX.E
         <input
           className="search"
           autoFocus
-          placeholder="Search by name, mobile or vehicle number"
+          placeholder="Search by name, mobile or vehicle number…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />

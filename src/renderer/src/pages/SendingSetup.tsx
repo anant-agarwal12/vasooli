@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { call } from '../api'
-import { ErrorText, Field } from '../ui'
+import { ErrorText, Field, Flash } from '../ui'
+import { useFlash } from '../feedback'
 import { useLoad } from '../util'
 import type { SendingSetup as Setup } from '../../../shared/schemas'
 
@@ -10,7 +11,8 @@ function KeyBox(props: {
   saved: boolean
 }): React.JSX.Element {
   const [value, setValue] = useState('')
-  const [msg, setMsg] = useState<string | null>(null)
+  const [saved, flash] = useFlash()
+  const [error, setError] = useState<string | null>(null)
   return (
     <Field label={props.label}>
       <div className="inline">
@@ -28,15 +30,17 @@ function KeyBox(props: {
             call('sending.saveKey', { name: props.name, value })
               .then(() => {
                 setValue('')
-                setMsg('Saved')
+                setError(null)
+                flash('Key saved')
               })
-              .catch((e: Error) => setMsg(e.message))
+              .catch((e: Error) => setError(e.message))
           }
         >
           Save key
         </button>
       </div>
-      {msg && <small className="muted">{msg}</small>}
+      <Flash text={saved} />
+      {error && <small className="bad-text">{error}</small>}
     </Field>
   )
 }
@@ -51,19 +55,18 @@ const PROVIDERS = [
 export function SendingSetup(): React.JSX.Element | null {
   const [data] = useLoad(() => call('sending.getSetup'), [])
   const [form, setForm] = useState<Setup | null>(null)
-  const [msg, setMsg] = useState<string | null>(null)
+  const [saved, flash] = useFlash()
   const [error, setError] = useState<string | null>(null)
   if (!data) return null
   const f = form ?? data.setup
   const set = (patch: Partial<Setup>): void => {
-    setMsg(null)
     setForm({ ...f, ...patch })
   }
   const save = (): void => {
     call('sending.saveSetup', f)
       .then(() => {
         setError(null)
-        setMsg('Saved')
+        flash('Saved')
       })
       .catch((e: Error) => setError(e.message))
   }
@@ -76,7 +79,7 @@ export function SendingSetup(): React.JSX.Element | null {
         <Field label="SMS sender name (Live only)">
           <input
             value={f.smsSenderId}
-            placeholder="Like ROOPAL"
+            placeholder="Like ABCFIN"
             onChange={(e) => set({ smsSenderId: e.target.value })}
           />
         </Field>
@@ -130,7 +133,7 @@ export function SendingSetup(): React.JSX.Element | null {
         <button className="primary" onClick={save}>
           Save
         </button>
-        {msg && <span className="muted">{msg}</span>}
+        <Flash text={saved} />
       </div>
       <ErrorText text={error} />
     </section>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { call } from '../api'
+import { confirmDialog } from '../feedback'
 import { day, phone } from '../util'
 import type { MessageRow, MessageStatus } from '../../../shared/types'
 
@@ -45,13 +46,18 @@ function Actions({ m, today }: { m: MessageRow; today: string }): React.JSX.Elem
   return (
     <div className="actions tight">
       <button
-        onClick={() => {
-          const ask =
-            m.status === 'check_needed'
-              ? 'This may already have reached the customer. Check with them first. Send it again?'
-              : 'Send this message again?'
-          if (window.confirm(ask)) call('messages.retry', { id: m.id }).catch(fail)
-        }}
+        onClick={() =>
+          void confirmDialog({
+            title: 'Send this message again?',
+            text:
+              m.status === 'check_needed'
+                ? 'It may already have reached the customer. Check with them first, so they do not get it twice.'
+                : 'The same message goes to the customer once more.',
+            confirm: 'Send again'
+          }).then((ok) => {
+            if (ok) call('messages.retry', { id: m.id }).catch(fail)
+          })
+        }
       >
         Send again
       </button>

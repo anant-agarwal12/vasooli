@@ -11,6 +11,15 @@ type Filter = (typeof FILTERS)[number]
 const pending = (r: MonthRow): boolean =>
   r.emis.some((e) => ['upcoming', 'due_today', 'overdue'].includes(e.status))
 const overdue = (r: MonthRow): boolean => r.emis.some((e) => e.status === 'overdue')
+type Emi = MonthRow['emis'][number]
+const OPEN = ['upcoming', 'due_today', 'overdue']
+// Which EMIs each tab's amount adds up: everything due, still to come in, late, or in.
+const counts: Record<Filter, (e: Emi) => boolean> = {
+  All: () => true,
+  Pending: (e) => OPEN.includes(e.status),
+  Overdue: (e) => e.status === 'overdue',
+  Received: (e) => !OPEN.includes(e.status)
+}
 const matches: Record<Filter, (r: MonthRow) => boolean> = {
   All: () => true,
   Pending: pending,
@@ -18,7 +27,11 @@ const matches: Record<Filter, (r: MonthRow) => boolean> = {
   Received: (r) => !pending(r)
 }
 
-export function ThisMonth({ open }: { open: (customerId: number) => void }): React.JSX.Element {
+export function ThisMonth(props: {
+  open: (customerId: number) => void
+  go: (page: 'Customers' | 'Import') => void
+}): React.JSX.Element {
+  const { open } = props
   const [data] = useLoad(() => call('month.list'), [])
   const [filter, setFilter] = useState<Filter>('Pending')
   const [q, setQ] = useState('')
@@ -36,21 +49,31 @@ export function ThisMonth({ open }: { open: (customerId: number) => void }): Rea
 
   return (
     <>
-      <div className="bar">
-        <div className="tabs flat">
-          {FILTERS.map((f) => (
+      <div className="tabs flat money">
+        {FILTERS.map((f) => {
+          const paise = data.rows
+            .flatMap((r) => r.emis)
+            .filter(counts[f])
+            .reduce((t, e) => t + e.amountPaise, 0)
+          return (
             <button
               key={f}
-              className={f === filter ? 'tab on' : 'tab'}
+              className={`tab ${f.toLowerCase()}${f === filter ? ' on' : ''}`}
+              aria-pressed={f === filter}
               onClick={() => setFilter(f)}
             >
-              {f} {data.rows.filter(matches[f]).length}
+              <span>
+                {f} {data.rows.filter(matches[f]).length}
+              </span>
+              <strong>{rs(paise)}</strong>
             </button>
-          ))}
-        </div>
+          )
+        })}
+      </div>
+      <div className="bar">
         <input
           className="search"
-          placeholder="Find a name or vehicle"
+          placeholder="Find a name or vehicle…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -58,9 +81,25 @@ export function ThisMonth({ open }: { open: (customerId: number) => void }): Rea
       </div>
 
       {data.rows.length === 0 && (
-        <p className="muted">No EMIs this month. Add customers or import a sheet.</p>
+        <section className="empty">
+          <h2>No EMIs due this month yet</h2>
+          <p className="muted">
+            Bring in your customers from Excel, or add one by hand. Their EMIs show here each month,
+            with reminders going out on their own.
+          </p>
+          <div className="actions">
+            <button className="primary" onClick={() => props.go('Import')}>
+              Import from Excel
+            </button>
+            <button onClick={() => props.go('Customers')}>Add a customer</button>
+          </div>
+        </section>
       )}
-      {data.rows.length > 0 && rows.length === 0 && <p className="muted">Nothing here.</p>}
+      {data.rows.length > 0 && rows.length === 0 && (
+        <p className="muted">
+          {term ? `Nobody matches "${q.trim()}".` : `No ${filter.toLowerCase()} EMIs this month.`}
+        </p>
+      )}
       {rows.length > 0 && (
         <table>
           <thead>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { call } from '../api'
-import { Status } from '../ui'
+import { Icon, Status } from '../ui'
 import { day, phone, rs, useLoad } from '../util'
 import { CustomerForm } from './CustomerForm'
 import { AgreementForm } from './AgreementForm'
@@ -26,8 +26,9 @@ export function CustomerPage({ id, back }: { id: number; back: () => void }): Re
 
   return (
     <>
-      <button className="link" onClick={back}>
-        ← All customers
+      <button className="link back" onClick={back}>
+        <Icon name="back" />
+        All customers
       </button>
       <div className="head">
         <div>
@@ -71,34 +72,7 @@ export function CustomerPage({ id, back }: { id: number; back: () => void }): Re
               to fix it.
             </p>
           )}
-          {a.installments.length > 0 && (
-            <table>
-              <thead>
-                <tr>
-                  <th>EMI</th>
-                  <th>Due date</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {a.installments.map((i) => (
-                  <tr key={i.id}>
-                    <td>{i.seq}</td>
-                    <td>{day(i.dueDate)}</td>
-                    <td>{rs(i.amountPaise)}</td>
-                    <td>
-                      <Status status={i.status} />
-                    </td>
-                    <td>
-                      <EmiAction emi={{ ...i, installmentId: i.id }} today={data.today} pickDate />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          {a.installments.length > 0 && <Emis a={a} today={data.today} />}
           {a.history.length > 0 && (
             <details className="history">
               <summary>Payment history</summary>
@@ -133,6 +107,73 @@ export function CustomerPage({ id, back }: { id: number; back: () => void }): Re
           <MessageTable rows={data.messages} today={data.today} />
         </>
       )}
+    </>
+  )
+}
+
+const OPEN = ['upcoming', 'due_today', 'overdue']
+
+/**
+ * The EMIs of one agreement. Only the ones that need a person show at first: anything late or
+ * due today, and the next one. The full list opens on request.
+ */
+function Emis({ a, today }: { a: AgreementView; today: string }): React.JSX.Element {
+  const [all, setAll] = useState(false)
+  const list = a.installments
+  const unpaid = list.filter((i) => OPEN.includes(i.status))
+  const next = unpaid.find((i) => i.status === 'upcoming')
+  const key = list.filter((i) => i.status === 'overdue' || i.status === 'due_today' || i === next)
+  const shown = all ? list : key
+  const left = unpaid.reduce((t, i) => t + i.amountPaise, 0)
+  return (
+    <>
+      <p className="summary">
+        <strong>
+          {list.length - unpaid.length} of {list.length}
+        </strong>{' '}
+        EMIs paid
+        {left > 0 && (
+          <>
+            {' '}
+            · <strong>{rs(left)}</strong> left
+          </>
+        )}
+        {next && <> · next EMI {day(next.dueDate)}</>}
+        {!unpaid.length && ' · all done'}
+      </p>
+      {shown.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>EMI</th>
+              <th>Due date</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((i) => (
+              <tr key={i.id}>
+                <td>{i.seq}</td>
+                <td>{day(i.dueDate)}</td>
+                <td>{rs(i.amountPaise)}</td>
+                <td>
+                  <Status status={i.status} />
+                </td>
+                <td>
+                  <EmiAction emi={{ ...i, installmentId: i.id }} today={today} pickDate />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {shown.length < list.length || all ? (
+        <button className="link more" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Show only what needs action' : `Show all ${list.length} EMIs`}
+        </button>
+      ) : null}
     </>
   )
 }

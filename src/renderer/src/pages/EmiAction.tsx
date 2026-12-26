@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { call } from '../api'
+import { Icon } from '../ui'
 import { day } from '../util'
 import type { EmiStatus, PaymentSource } from '../../../core/status'
 
@@ -20,6 +21,7 @@ export function EmiAction(props: {
   const { emi } = props
   const [date, setDate] = useState(props.today)
   const [undoing, setUndoing] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const fail = (e: Error): void => setError(e.message)
@@ -64,28 +66,49 @@ export function EmiAction(props: {
     )
   }
 
-  return (
-    <span className="inline">
-      {props.pickDate && (
+  const tick = (on: string): void => {
+    call('payments.tick', { installmentId: emi.installmentId, receivedOn: on }).catch(fail)
+  }
+  if (picking) {
+    return (
+      <form
+        className="inline"
+        onSubmit={(e) => {
+          e.preventDefault()
+          tick(date || props.today)
+        }}
+      >
         <input
           type="date"
           className="date"
+          aria-label="Received on"
+          autoFocus
           value={date}
           max={props.today}
           onChange={(e) => setDate(e.target.value)}
         />
-      )}
-      <button
-        className="tick"
-        onClick={() =>
-          call('payments.tick', {
-            installmentId: emi.installmentId,
-            receivedOn: date || props.today
-          }).catch(fail)
-        }
-      >
-        ✓ Received
+        <button type="submit" className="tick">
+          <Icon name="check" />
+          Received
+        </button>
+        <button type="button" className="link" onClick={() => setPicking(false)}>
+          Cancel
+        </button>
+        {error && <span className="bad-text small">{error}</span>}
+      </form>
+    )
+  }
+  return (
+    <span className="inline">
+      <button className="tick" onClick={() => tick(props.today)}>
+        <Icon name="check" />
+        Received
       </button>
+      {props.pickDate && (
+        <button className="link quiet" onClick={() => setPicking(true)}>
+          Other day
+        </button>
+      )}
       {error && <span className="bad-text small">{error}</span>}
     </span>
   )

@@ -23,6 +23,7 @@
   --bad-soft: #fcebe9;
   --serif: 'Sitka Heading', 'Sitka Display', Georgia, serif;
   --radius: 10px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.45;
@@ -35,6 +36,10 @@
 }
 body {
   margin: 0;
+}
+h1,
+h2 {
+  text-wrap: balance;
 }
 h1 {
   font-family: var(--serif);
@@ -64,6 +69,25 @@ p {
 }
 .nowrap {
   white-space: nowrap;
+}
+
+/* keyboard users can jump past the side bar */
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 10;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--indigo);
+  font-weight: 600;
+}
+.skip:focus {
+  top: 12px;
+}
+main:focus {
+  outline: none;
 }
 
 /* ---------- the shell: ledger cover on the left ---------- */
@@ -112,7 +136,9 @@ p {
   flex: 1;
 }
 button.nav {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 11px;
   width: 100%;
   text-align: left;
   padding: 10px 12px 10px 14px;
@@ -132,6 +158,23 @@ button.nav.on {
   background: var(--ink-2);
   color: #fff;
   font-weight: 600;
+}
+button.nav .icon {
+  width: 18px;
+  height: 18px;
+  opacity: 0.75;
+}
+button.nav.on .icon {
+  opacity: 1;
+  color: var(--brass);
+}
+.side .company {
+  margin: 0 0 -16px 4px;
+  font-size: 13px;
+  color: #aeb3d1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 button.nav:focus-visible {
   outline: 2px solid var(--brass);
@@ -181,6 +224,21 @@ main {
   min-width: 0;
 }
 
+/* ---------- browser surfaces, themed ---------- */
+::selection {
+  background: #d9ddf6;
+  color: var(--ink);
+}
+html {
+  scrollbar-color: #c4c8d6 transparent;
+  caret-color: var(--indigo);
+}
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
 /* ---------- controls ---------- */
 button {
   font: inherit;
@@ -190,9 +248,14 @@ button {
   background: var(--paper);
   color: var(--text);
   cursor: pointer;
+  touch-action: manipulation;
   transition:
     background 0.12s,
-    border-color 0.12s;
+    border-color 0.12s,
+    transform 160ms var(--ease-out);
+}
+button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 button:hover {
   background: var(--desk);
@@ -232,6 +295,37 @@ button:disabled:hover {
 }
 button.primary:disabled:hover {
   background: var(--indigo);
+}
+button.danger {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+  font-weight: 600;
+}
+button.danger:hover {
+  background: #92231a;
+  border-color: #92231a;
+}
+button.primary,
+button.tick,
+button.link.back,
+button.link.quiet,
+.actions button.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+button.link.back {
+  margin-bottom: 6px;
+}
+button.link.quiet {
+  color: var(--muted);
+  font-size: 13px;
+}
+button.link.more {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
 }
 button.tick {
   border-color: var(--good);
@@ -447,6 +541,11 @@ input.date {
   margin-bottom: 22px;
 }
 .tab {
+  transition:
+    background 0.15s,
+    box-shadow 0.15s,
+    color 0.15s,
+    transform 160ms var(--ease-out);
   padding: 7px 14px;
   border: 0;
   border-radius: 8px;
@@ -463,6 +562,271 @@ input.date {
   color: var(--text);
   font-weight: 600;
   box-shadow: 0 1px 2px rgb(26 33 71 / 0.12);
+}
+
+/* "Saved" after a button: appears, then fades */
+.flash {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--good);
+}
+.flash:not(:empty) {
+  animation: flash-in 0.2s var(--ease-out);
+}
+@keyframes flash-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+
+/* ---------- confirm dialog: asks before what cannot be undone ---------- */
+dialog.confirm {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px 26px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--text);
+  box-shadow: 0 24px 60px -12px rgb(26 33 71 / 0.35);
+}
+dialog.confirm::backdrop {
+  background: rgb(26 33 71 / 0.42);
+}
+dialog.confirm[open] {
+  animation: dialog-in 0.18s var(--ease-out);
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+dialog.confirm h2 {
+  margin: 0 0 8px;
+}
+dialog.confirm p {
+  color: var(--muted);
+}
+dialog.confirm .actions {
+  justify-content: flex-end;
+  flex-direction: row-reverse;
+  margin-top: 22px;
+}
+
+/* ---------- This month: tabs that carry the money ---------- */
+.tabs.money {
+  margin-bottom: 14px;
+}
+.tabs.money .tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 7px 16px 8px;
+  min-width: 112px;
+}
+.tabs.money .tab span {
+  font-size: 13px;
+}
+.tabs.money .tab strong {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.tabs.money .tab.overdue strong {
+  color: var(--bad);
+}
+.tabs.money .tab.received strong {
+  color: var(--good);
+}
+
+/* an empty page says what to do next */
+.empty {
+  max-width: 560px;
+  padding: 36px 0 8px;
+}
+.empty h2 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 22px;
+}
+
+/* one line that sums up an agreement */
+.summary {
+  margin: 2px 0 14px;
+  color: var(--muted);
+}
+.summary strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* message wording: one line each until opened */
+details.template {
+  border-top: 1px solid var(--line);
+}
+details.template:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+details.template > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 13px 2px;
+  cursor: pointer;
+  list-style: none;
+}
+details.template > summary::-webkit-details-marker {
+  display: none;
+}
+details.template > summary::before {
+  content: '';
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-right: 1.75px solid var(--muted);
+  border-bottom: 1.75px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s var(--ease-out);
+}
+details.template[open] > summary::before {
+  transform: rotate(45deg);
+}
+details.template .what {
+  flex: none;
+  width: 240px;
+  font-weight: 600;
+}
+details.template .what .muted {
+  font-weight: 400;
+}
+details.template .clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+details.template[open] .clip {
+  visibility: hidden;
+}
+details.template > .field {
+  margin: 4px 0 14px 23px;
+}
+details.template > .actions,
+details.template > .error {
+  margin: 0 0 18px 23px;
+}
+
+/* ---------- import ---------- */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.steps .dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--paper);
+}
+.steps .dot .icon {
+  width: 13px;
+  height: 13px;
+}
+.steps li.now {
+  color: var(--text);
+  font-weight: 600;
+}
+.steps li.now .dot {
+  border-color: var(--indigo);
+  background: var(--indigo);
+  color: #fff;
+}
+.steps li.done .dot {
+  border-color: var(--good);
+  background: var(--good-soft);
+  color: var(--good);
+}
+.card.choose .actions {
+  margin-top: 18px;
+}
+.source {
+  gap: 12px;
+  align-items: flex-end;
+}
+.source select {
+  width: auto;
+  min-width: 90px;
+}
+.map-group {
+  margin-top: 18px;
+}
+.map-group h3,
+.map-group > summary {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #3b4053;
+}
+.map-group > summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.map-group.need h3 {
+  color: var(--bad);
+}
+.map-row {
+  display: grid;
+  grid-template-columns: 220px minmax(180px, 300px) 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.map-row label {
+  font-weight: 500;
+}
+.map-row .sample {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-row .hint {
+  color: var(--warn);
+  font-weight: 600;
+}
+.map-row.guessed select {
+  border-color: #e2b25c;
+  background: var(--warn-soft);
+}
+.map-group.need .map-row select {
+  border-color: #e7a59f;
 }
 
 /* ---------- messages to the user ---------- */
@@ -707,10 +1071,31 @@ details.history {
   main {
     padding: 24px 18px 56px;
   }
+  .side .company {
+    display: none;
+  }
+  /* wide tables scroll sideways instead of breaking the page */
+  main > table,
+  main > div > table,
+  .card table {
+    display: block;
+    overflow-x: auto;
+  }
+  .map-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  details.template .what {
+    width: auto;
+  }
+  details.template .clip {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }

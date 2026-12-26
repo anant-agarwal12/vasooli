@@ -122,6 +122,7 @@ export function makeHandlers(ctx: Context): Handlers {
       sendTime: getReminderSettings(db).sendTime,
       waiting: waiting(ctx.scheduler),
       needsSetup: !getCompany(db).name,
+      companyName: getCompany(db).name,
       today_counts: Object.fromEntries(
         (
           db

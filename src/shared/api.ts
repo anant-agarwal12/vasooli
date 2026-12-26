@@ -54,7 +54,7 @@ export const inputs = {
   'import.choose': z.void(),
   'import.reread': z.object({
     sheet: z.string().max(200),
-    headerRow: z.number().int().min(1).max(50)
+    headerRow: z.number().int().min(0).max(50) // 0: find it
   }),
   'import.preview': mapping,
   'import.confirm': mapping,
@@ -131,6 +131,7 @@ export type AppInfo = {
   waiting: { notSetUp: number; noTemplate: number; overLimit: number }
   /** True until the company name is entered (first run). */
   needsSetup: boolean
+  companyName: string
   today_counts: Record<string, number>
 }
 

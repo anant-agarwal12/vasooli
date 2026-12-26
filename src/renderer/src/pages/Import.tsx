@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { call } from '../api'
-import { ErrorText } from '../ui'
+import { ErrorText, Icon } from '../ui'
 import { day, phone, rs, useLoad } from '../util'
-import { FIELDS } from '../../../core/columns'
+import { FIELDS, missingRequired, type Mapping as CoreMapping } from '../../../core/columns'
 import type { ImportPreview, ImportRow, SheetInfo } from '../../../shared/types'
 
 type Mapping = Record<string, number | null>
@@ -14,13 +14,34 @@ const STATUS_TEXT: Record<ImportRow['status'], string> = {
   rejected: 'Rejected'
 }
 
+const STEPS = ['Choose file', 'Match columns', 'Check', 'Done'] as const
+
+function Steps({ at }: { at: number }): React.JSX.Element {
+  return (
+    <ol className="steps" aria-label="Import steps">
+      {STEPS.map((s, i) => (
+        <li
+          key={s}
+          className={i < at ? 'done' : i === at ? 'now' : ''}
+          aria-current={i === at ? 'step' : undefined}
+        >
+          <span className="dot">{i < at ? <Icon name="check" /> : i + 1}</span>
+          {s}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 function Choose({ onChosen }: { onChosen: (s: SheetInfo) => void }): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   return (
-    <section className="card">
+    <section className="card choose">
       <h2>Import customers from Excel</h2>
       <p className="muted">
-        Choose an .xlsx, .xls or .csv file. Nothing is saved until you confirm.
+        Use your own sheet as it is. The app finds the columns it needs: the customer&apos;s name,
+        mobile, monthly EMI, and a start date or first EMI date. Other columns are left out. Nothing
+        is saved until you check and confirm.
       </p>
       <div className="actions">
         <button
@@ -31,78 +52,143 @@ function Choose({ onChosen }: { onChosen: (s: SheetInfo) => void }): React.JSX.E
               .catch((e: Error) => setError(e.message))
           }
         >
+          <Icon name="import" />
           Choose file
         </button>
         <button className="link" onClick={() => call('import.blankSheet')}>
+          <Icon name="download" />
           Download a blank sheet
         </button>
       </div>
+      <p className="muted small">Excel (.xlsx, .xls) or .csv files.</p>
       <ErrorText text={error} />
     </section>
   )
 }
 
+type Field = (typeof FIELDS)[number]
+
 function Match(props: {
   sheet: SheetInfo
   mapping: Mapping
   setMapping: (m: Mapping) => void
+  reread: (choice: { sheet: string; headerRow: number }) => void
   onNext: () => void
   onBack: () => void
+  busy: string | null
   error: string | null
 }): React.JSX.Element {
   const { sheet, mapping } = props
-  const missing = FIELDS.filter((f) => f.required && (mapping[f.key] ?? null) === null)
+  const col = (k: string): number | null => mapping[k] ?? null
+  const missing = missingRequired(mapping as CoreMapping)
+  const needed = (f: Field): boolean =>
+    f.required || ((f.key === 'startDate' || f.key === 'firstEmiDate') && missing.length > 0)
+  const found = FIELDS.filter((f) => col(f.key) !== null)
+  const ask = FIELDS.filter((f) => col(f.key) === null && needed(f))
+  const optional = FIELDS.filter((f) => col(f.key) === null && !needed(f))
+  const usedCols = new Set(Object.values(mapping).filter((v) => v !== null))
+  const unused = sheet.headers.filter((h, i) => h && !usedCols.has(i))
+
+  const row = (f: Field): React.JSX.Element => {
+    const c = col(f.key)
+    const guessed = sheet.guessed.includes(f.key)
+    return (
+      <div key={f.key} className={`map-row${guessed ? ' guessed' : ''}`}>
+        <label htmlFor={`map-${f.key}`}>{f.label}</label>
+        <select
+          id={`map-${f.key}`}
+          value={c === null ? '' : String(c)}
+          onChange={(e) =>
+            props.setMapping({
+              ...mapping,
+              [f.key]: e.target.value === '' ? null : Number(e.target.value)
+            })
+          }
+        >
+          <option value="">Not in this sheet</option>
+          {sheet.headers.map((h, i) => (
+            <option key={i} value={i}>
+              {h || `Column ${i + 1}`}
+            </option>
+          ))}
+        </select>
+        <span className="sample">
+          {c !== null && (sheet.sample[0]?.[c] || <span className="muted">empty</span>)}
+          {guessed && <span className="hint">Found by its values. Please check.</span>}
+        </span>
+      </div>
+    )
+  }
+
   return (
     <section className="card">
-      <h2>
-        {sheet.fileName}: {sheet.rowCount} rows
-      </h2>
-      <p className="muted">
-        {sheet.remembered
-          ? 'Using the column match from last time. Check it and press Next.'
-          : 'Tell the app which column holds what. Fields marked * are needed.'}
-      </p>
-      <table className="match">
-        <tbody>
-          {FIELDS.map((f) => {
-            const col = mapping[f.key] ?? null
-            return (
-              <tr key={f.key}>
-                <td>
-                  {f.label}
-                  {f.required && ' *'}
-                </td>
-                <td>
-                  <select
-                    value={col === null ? '' : String(col)}
-                    onChange={(e) =>
-                      props.setMapping({
-                        ...mapping,
-                        [f.key]: e.target.value === '' ? null : Number(e.target.value)
-                      })
-                    }
-                  >
-                    <option value="">Not in this sheet</option>
-                    {sheet.headers.map((h, i) => (
-                      <option key={i} value={i}>
-                        {h || `Column ${i + 1}`}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="muted">{col === null ? '' : sheet.sample[0]?.[col]}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      {missing.length > 0 && (
-        <p className="warn">Still needed: {missing.map((f) => f.label).join(', ')}</p>
+      <div className="head">
+        <div>
+          <h2>{sheet.fileName}</h2>
+          <p className="muted">
+            {sheet.rowCount} rows.{' '}
+            {sheet.remembered
+              ? 'Using the column match from last time.'
+              : 'Check what the app matched, then press Next.'}
+          </p>
+        </div>
+        <div className="inline source">
+          {sheet.sheetNames.length > 1 && (
+            <label className="field">
+              <span>Sheet</span>
+              <select
+                value={sheet.sheetName}
+                onChange={(e) => props.reread({ sheet: e.target.value, headerRow: 0 })}
+              >
+                {sheet.sheetNames.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="field">
+            <span>Headings on row</span>
+            <select
+              value={sheet.headerRow}
+              onChange={(e) =>
+                props.reread({ sheet: sheet.sheetName, headerRow: Number(e.target.value) })
+              }
+            >
+              {Array.from({ length: 10 }, (_, i) => (
+                <option key={i + 1}>{i + 1}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      {ask.length > 0 && (
+        <div className="map-group need">
+          <h3>Still needed</h3>
+          {ask.map(row)}
+        </div>
       )}
+      <div className="map-group">
+        <h3>Matched</h3>
+        {found.length ? found.map(row) : <p className="muted">Nothing matched yet.</p>}
+      </div>
+      {optional.length > 0 && (
+        <details className="map-group">
+          <summary>Other details the app can use ({optional.length})</summary>
+          {optional.map(row)}
+        </details>
+      )}
+      {unused.length > 0 && <p className="muted small">Not used: {unused.join(', ')}</p>}
+      {missing.length > 0 && <p className="warn">Still needed: {missing.join(', ')}</p>}
       <ErrorText text={props.error} />
       <div className="actions">
-        <button className="primary" disabled={missing.length > 0} onClick={props.onNext}>
-          Next: preview
+        <button
+          className="primary"
+          disabled={missing.length > 0 || !!props.busy}
+          aria-busy={!!props.busy}
+          onClick={props.onNext}
+        >
+          {props.busy ?? 'Next: preview'}
         </button>
         <button onClick={props.onBack}>Choose another file</button>
       </div>
@@ -114,6 +200,7 @@ function Preview(props: {
   preview: ImportPreview
   done: boolean
   onConfirm: () => void
+  busy: string | null
   onBack: () => void
   error: string | null
 }): React.JSX.Element {
@@ -177,8 +264,13 @@ function Preview(props: {
       <ErrorText text={props.error} />
       <div className="actions">
         {!props.done && (
-          <button className="primary" disabled={saving === 0} onClick={props.onConfirm}>
-            Save {saving} {saving === 1 ? 'row' : 'rows'}
+          <button
+            className="primary"
+            disabled={saving === 0 || !!props.busy}
+            aria-busy={!!props.busy}
+            onClick={props.onConfirm}
+          >
+            {props.busy ?? `Save ${saving} ${saving === 1 ? 'row' : 'rows'}`}
           </button>
         )}
         {counts.rejected > 0 && (
@@ -268,18 +360,34 @@ export function Import(): React.JSX.Element {
     setDone(false)
     setError(null)
   }
+  // A big sheet takes a few seconds: the button says what is happening meanwhile.
+  const [busy, setBusy] = useState<string | null>(null)
   const run = (m: 'import.preview' | 'import.confirm'): void => {
     setError(null)
+    setBusy(m === 'import.preview' ? 'Checking rows…' : 'Saving…')
     call(m, { mapping })
       .then((p) => {
         setPreview(p)
         setDone(m === 'import.confirm')
       })
       .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(null))
   }
+
+  const reread = (choice: { sheet: string; headerRow: number }): void => {
+    setError(null)
+    call('import.reread', choice)
+      .then((next) => {
+        setSheet(next)
+        setMapping(next.mapping as Mapping)
+      })
+      .catch((e: Error) => setError(e.message))
+  }
+  const step = !sheet ? 0 : !preview ? 1 : done ? 3 : 2
 
   return (
     <>
+      <Steps at={step} />
       {!sheet && (
         <Choose
           onChosen={(s) => {
@@ -293,7 +401,9 @@ export function Import(): React.JSX.Element {
           sheet={sheet}
           mapping={mapping}
           setMapping={setMapping}
+          reread={reread}
           onNext={() => run('import.preview')}
+          busy={busy}
           onBack={reset}
           error={error}
         />
@@ -303,6 +413,7 @@ export function Import(): React.JSX.Element {
           preview={preview}
           done={done}
           onConfirm={() => run('import.confirm')}
+          busy={busy}
           onBack={done ? reset : () => setPreview(null)}
           error={error}
         />

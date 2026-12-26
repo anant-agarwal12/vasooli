@@ -45,7 +45,7 @@ export function Messages(): React.JSX.Element {
         </select>
         <input
           className="search"
-          placeholder="Find a name or mobile"
+          placeholder="Find a name or mobile…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />

@@ -98,9 +98,13 @@ export function readSheet(
       rows.push([]) // keep row numbers matching the sheet; skipped below
     }
   }
-  const sample = g.shown
-    .slice(firstRow - 1, firstRow + 2)
-    .map((r) => headers.map((_, i) => String(r[i] ?? '')))
+  // Excel shows long numbers like mobiles as 9.19877E+11; show the digits instead.
+  const sample = g.shown.slice(firstRow - 1, firstRow + 2).map((r, k) =>
+    headers.map((_, i) => {
+      const raw = all[firstRow - 1 + k]?.[i]
+      return typeof raw === 'number' && Math.abs(raw) >= 1e9 ? String(raw) : String(r[i] ?? '')
+    })
+  )
   return {
     fileName,
     sheetNames: wb.SheetNames,
