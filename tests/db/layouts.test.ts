@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { openDb, type Db } from '../../src/main/db/connection'
-import { confirmImport, previewImport, readSheet } from '../../src/main/services/import'
+import { confirmImport, previewImport, readSheet, type Sheet } from '../../src/main/services/import'
 import { getCustomerAgreements } from '../../src/main/db/agreements'
 import { matchSheet, missingRequired, signature } from '../../src/core/columns'
 import { rupeesToPaise } from '../../src/core/money'
@@ -110,5 +110,76 @@ describe('messy cells', () => {
     expect(rupeesToPaise('Rs. 4,500')).toBe(450000)
     expect(rupeesToPaise('INR 6000.50')).toBe(600050)
     expect(rupeesToPaise('5000 approx')).toBeNull()
+  })
+})
+
+// A sheet built in memory, for header cases that need no file.
+const inMemory = (headers: string[], rows: unknown[][]): Sheet => ({
+  fileName: 'test.xlsx',
+  sheetNames: ['Sheet1'],
+  sheetName: 'Sheet1',
+  headerRow: 1,
+  headers,
+  rows,
+  firstRow: 2,
+  sample: []
+})
+
+describe('headers that look known but are not', () => {
+  it('a first EMI date decides the schedule even when there is a loan date', () => {
+    const sheet = inMemory(
+      ['Name', 'Mobile', 'EMI', 'Tenure', 'Loan Date', 'First EMI Date'],
+      [['Ravi Demo', '9876500401', 5000, 12, '20/09/2026', '05/11/2026']]
+    )
+    const { mapping } = matchSheet(sheet.headers, sheet.rows)
+    const db = openDb(':memory:')
+    confirmImport(db, sheet, mapping, TODAY)
+    const emis = agreementsOf(db, 'Ravi Demo')[0].installments
+    expect(emis[0].dueDate).toBe('2026-11-05')
+    expect(emis[1].dueDate).toBe('2026-12-05')
+  })
+
+  it('never uses Due Amount, Landmark or Agreement Value', () => {
+    const headers = [
+      'Name',
+      'Mobile',
+      'EMI',
+      'Tenure',
+      'Start Date',
+      'Due Amount',
+      'Landmark',
+      'Agreement Value',
+      'Asset Cost'
+    ]
+    const rows = [
+      ['Sita Demo', '9876500402', 5000, 12, '05/01/2027', 10000, 'Near temple', 60000, 300000]
+    ]
+    const { mapping } = matchSheet(headers, rows)
+    const used = new Set(Object.values(mapping))
+    for (const h of ['Due Amount', 'Landmark', 'Agreement Value', 'Asset Cost'])
+      expect(used.has(headers.indexOf(h))).toBe(false)
+  })
+
+  it('a due date that is neither a day nor a date is rejected, not guessed', () => {
+    const sheet = inMemory(
+      ['Name', 'Mobile', 'EMI', 'Tenure', 'Start Date', 'Due Date'],
+      [['Gita Demo', '9876500403', 5000, 12, '05/01/2027', 10000]]
+    )
+    const preview = previewImport(
+      openDb(':memory:'),
+      sheet,
+      matchSheet(sheet.headers).mapping,
+      TODAY
+    )
+    expect(preview.counts.rejected).toBe(1)
+  })
+
+  it('a landline as the second number is left out, not a reason to reject', () => {
+    const sheet = inMemory(
+      ['Name', 'Mobile', 'EMI', 'Tenure', 'Start Date'],
+      [['Hari Demo', '9876500404 / 022-23456789', 5000, 12, '05/01/2027']]
+    )
+    const db = openDb(':memory:')
+    expect(confirmImport(db, sheet, matchSheet(sheet.headers).mapping, TODAY).counts.new).toBe(1)
   })
 })

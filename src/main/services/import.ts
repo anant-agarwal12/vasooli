@@ -17,7 +17,7 @@ import { fromExcelSerial, monthDate, parseDate, parts } from '../../core/dates'
 import { paidFromSheet, type PaidResult } from '../../core/paid'
 import { countDueBefore } from '../../core/schedule'
 import { formatRupees } from '../../core/money'
-import { maskMobile } from '../../core/mobile'
+import { maskMobile, normalizeMobile } from '../../core/mobile'
 import {
   agreementSchema,
   customerSchema,
@@ -200,7 +200,8 @@ function parseRow(
   const c = customerSchema.safeParse({
     name: [str('name'), str('surname')].filter(Boolean).join(' '),
     mobile: phones[0] ?? '',
-    altMobile: str('altMobile') || (phones[1] ?? ''),
+    // A landline as the second number is left out rather than failing the row.
+    altMobile: str('altMobile') || (phones[1] && normalizeMobile(phones[1]).ok ? phones[1] : ''),
     address: str('address'),
     notes: ''
   })
@@ -218,13 +219,21 @@ function parseRow(
   }
   let due = get('dueDate')
   let startDate = dateText(get('startDate')) ?? ''
-  // Some sheets give the first EMI date instead of a start date. The start is then one month
-  // before it, and EMIs fall on the first EMI's day, so the schedule comes out the same.
+  // A first EMI date, when the sheet has one, decides the schedule: EMIs fall on its day, and
+  // the start is kept only if it gives the same first EMI; otherwise it is one month earlier.
   const firstEmi = parseDate(dateText(get('firstEmiDate')) ?? '')
-  if (!startDate && firstEmi) {
+  if (firstEmi) {
     const f = parts(firstEmi)
-    startDate = monthDate(f.y, f.m, -1, f.d)
-    if (due === null) due = f.d
+    const start = parseDate(startDate)
+    const s = start ? parts(start) : null
+    if (!s || monthDate(s.y, s.m, 1, f.d) !== firstEmi) startDate = monthDate(f.y, f.m, -1, f.d)
+    due = f.d
+  }
+  // A number under the due date is a day (1 to 31) or an Excel date; anything else is not
+  // guessed at, so an amount in a wrong column cannot set the EMI day.
+  if (typeof due === 'number' && (due < 1 || (due > 31 && (due < 20000 || due > 80000)))) {
+    reasons.push('Due date: enter a day like 10, or a date')
+    due = null
   }
   const a = agreementRowSchema.safeParse({
     assetType,

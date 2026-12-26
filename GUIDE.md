@@ -5,7 +5,7 @@ Vasooli sends EMI reminders by itself, every day, while the PC is on. You only n
 ## Every day
 
 1. Open **This month**. Everyone with an EMI this month, or an older unpaid one, is listed.
-2. When a customer pays, press **✓ Received** next to that EMI. Their reminders stop at once.
+2. When a customer pays, press **Received** next to that EMI. Their reminders stop at once. On a customer's page, **Other day** lets you pick the date it came in.
 3. Ticked the wrong one? Press **Undo**, and write why.
 
 That is all. Reminders go out at the time set in Settings. Nothing is ever sent before 8 am or after 7 pm.
@@ -13,7 +13,7 @@ That is all. Reminders go out at the time set in Settings. Nothing is ever sent 
 ## Adding customers
 
 - One customer: **Customers → Add customer**, then **Add agreement**.
-- Many customers: **Import**, choose the Excel sheet, check the columns, check the preview, then confirm. Importing the same sheet again adds nothing twice.
+- Many customers: **Import** and choose your own Excel sheet as it is. The app finds the tab with the data and the columns it needs (name, mobile, monthly EMI, and a start date or first EMI date). Check anything marked **Found by its values**, press **Next**, check the preview, then save. Columns the app does not use are listed and left out. Importing the same sheet again adds nothing twice.
 - Old agreements from a sheet without paid EMIs are marked **Paid before the app**. If someone is really behind, use **Check old dues** on the Import page.
 
 ## Messages

@@ -30,7 +30,7 @@ export const FIELDS = [
   },
   {
     key: 'surname',
-    label: 'Surname (added after the name)',
+    label: 'Surname',
     required: false,
     words: ['surname', 'lastname', 'lname', 'familyname']
   },
@@ -156,7 +156,7 @@ export const FIELDS = [
     key: 'dueDate',
     label: 'Due date',
     required: false,
-    words: ['duedate', 'dueday', 'emidate', 'emiduedate', 'due']
+    words: ['duedate', 'dueday', 'emidate', 'emiduedate', 'emiday']
   },
   {
     key: 'emisPaid',
@@ -258,7 +258,16 @@ export function signature(headers: unknown[]): string {
 // A wrong guess here could send a false overdue message, so these match only on the exact header.
 // Headers like "Date of birth" or "Overdue days" start with a known word but mean something else.
 const NOT_PARTIAL = /birth|dob|days$|age$/
-const EXACT_ONLY = new Set<FieldKey>(['emisPaid', 'paidUpTo', 'overdueAmount'])
+// Due date, agreement number and asset type have no value check, so they match exactly too:
+// "Due Amount", "Agreement Value" or "Asset Cost" must never be read as them.
+const EXACT_ONLY = new Set<FieldKey>([
+  'emisPaid',
+  'paidUpTo',
+  'overdueAmount',
+  'dueDate',
+  'agreementNo',
+  'assetType'
+])
 
 type Kind = 'mobile' | 'date' | 'amount' | 'count' | 'vehicle' | 'text'
 const KIND: Partial<Record<FieldKey, Kind>> = {

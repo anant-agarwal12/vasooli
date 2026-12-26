@@ -368,7 +368,7 @@ input:disabled {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #9399ab;
+  color: #6e7489; /* 4.6:1 on white */
 }
 input[type='checkbox'],
 input[type='radio'] {
