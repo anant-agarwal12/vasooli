@@ -1,0 +1,537 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T14:55:27.034949+00:00",
+  "title": "Design System: Vasooli",
+  "extensions": {
+    "colorMeta": {
+      "binding": {
+        "role": "primary",
+        "displayName": "Binding Crimson",
+        "canonical": "#8e1b22",
+        "tonalRamp": [
+          "#2b080a",
+          "#470e11",
+          "#631318",
+          "#7d181e",
+          "#aa5459",
+          "#c68d90",
+          "#dfbfc1",
+          "#f4e8e9"
+        ]
+      },
+      "binding-2": {
+        "role": "primary",
+        "displayName": "Spine Crimson",
+        "canonical": "#74141a",
+        "tonalRamp": [
+          "#230608",
+          "#3a0a0d",
+          "#510e12",
+          "#661217",
+          "#974f53",
+          "#ba8a8c",
+          "#d8bdbf",
+          "#f1e8e8"
+        ]
+      },
+      "binding-3": {
+        "role": "primary",
+        "displayName": "Worn Crimson",
+        "canonical": "#a32a31",
+        "tonalRamp": [
+          "#310d0f",
+          "#521518",
+          "#721d22",
+          "#8f252b",
+          "#ba5f64",
+          "#d19498",
+          "#e5c3c5",
+          "#f6eaea"
+        ]
+      },
+      "turmeric": {
+        "role": "secondary",
+        "displayName": "Turmeric",
+        "canonical": "#e3a21a",
+        "tonalRamp": [
+          "#443108",
+          "#72510d",
+          "#9f7112",
+          "#c88f17",
+          "#eab953",
+          "#f1d08c",
+          "#f7e5bf",
+          "#fcf6e8"
+        ]
+      },
+      "desk": {
+        "role": "neutral",
+        "displayName": "Desk",
+        "canonical": "#efe6d2",
+        "tonalRamp": [
+          "#48453f",
+          "#787369",
+          "#a7a193",
+          "#d2cab9",
+          "#f3ecdd",
+          "#f7f2e8",
+          "#fbf8f2",
+          "#fdfcfa"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Ledger Page",
+        "canonical": "#f8f2e3",
+        "tonalRamp": [
+          "#4a4944",
+          "#7c7972",
+          "#aea99f",
+          "#dad5c8",
+          "#faf5ea",
+          "#fcf8f1",
+          "#fdfbf7",
+          "#fefefc"
+        ]
+      },
+      "paper-2": {
+        "role": "neutral",
+        "displayName": "Bright Page",
+        "canonical": "#fffbf2",
+        "tonalRamp": [
+          "#4d4b49",
+          "#807e79",
+          "#b2b0a9",
+          "#e0ddd5",
+          "#fffcf5",
+          "#fffdf8",
+          "#fffefb",
+          "#fffffe"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Brown-Black Ink",
+        "canonical": "#2a1d14",
+        "tonalRamp": [
+          "#0d0906",
+          "#150e0a",
+          "#1d140e",
+          "#251a12",
+          "#5f564f",
+          "#948e8a",
+          "#c3c0bd",
+          "#eae8e8"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Faded Ink",
+        "canonical": "#6d5a48",
+        "tonalRamp": [
+          "#211b16",
+          "#362d24",
+          "#4c3f32",
+          "#604f3f",
+          "#928376",
+          "#b6aca4",
+          "#d6d1cc",
+          "#f0eeed"
+        ]
+      },
+      "rail-text": {
+        "role": "neutral",
+        "displayName": "Rail Text",
+        "canonical": "#f1d6c4",
+        "tonalRamp": [
+          "#48403b",
+          "#786b62",
+          "#a99689",
+          "#d4bcac",
+          "#f4e0d3",
+          "#f8eae2",
+          "#fbf4ee",
+          "#fefbf9"
+        ]
+      },
+      "rail-ink": {
+        "role": "neutral",
+        "displayName": "Rail Ink",
+        "canonical": "#fbeee0",
+        "tonalRamp": [
+          "#4b4743",
+          "#7e7770",
+          "#b0a79d",
+          "#ddd1c5",
+          "#fcf2e8",
+          "#fdf6f0",
+          "#fefaf6",
+          "#fffdfc"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Ruled Line",
+        "canonical": "#e6d8bb",
+        "tonalRamp": [
+          "#454138",
+          "#736c5e",
+          "#a19783",
+          "#cabea5",
+          "#ece2cc",
+          "#f2ecdd",
+          "#f8f4ec",
+          "#fcfbf8"
+        ]
+      },
+      "rule-2": {
+        "role": "neutral",
+        "displayName": "Page Edge",
+        "canonical": "#d3c19b",
+        "tonalRamp": [
+          "#3f3a2f",
+          "#6a604e",
+          "#94876c",
+          "#baaa88",
+          "#ded0b4",
+          "#e9e0cd",
+          "#f3eee3",
+          "#fbf9f5"
+        ]
+      },
+      "rule-hover": {
+        "role": "neutral",
+        "displayName": "Edge Hover",
+        "canonical": "#b9a175",
+        "tonalRamp": [
+          "#383023",
+          "#5c503a",
+          "#827152",
+          "#a38e67",
+          "#cab898",
+          "#dcd0ba",
+          "#ebe5d8",
+          "#f8f6f1"
+        ]
+      },
+      "rule-red": {
+        "role": "neutral",
+        "displayName": "Red Column Rule",
+        "canonical": "#e8c6c0",
+        "tonalRamp": [
+          "#463b3a",
+          "#746360",
+          "#a28b86",
+          "#ccaea9",
+          "#eed4d0",
+          "#f4e2e0",
+          "#f9efed",
+          "#fdf9f9"
+        ]
+      },
+      "good": {
+        "role": "tertiary",
+        "displayName": "Received Green",
+        "canonical": "#1f6b3a",
+        "tonalRamp": [
+          "#092011",
+          "#10361d",
+          "#164b29",
+          "#1b5e33",
+          "#57906b",
+          "#8fb59c",
+          "#c0d6c8",
+          "#e9f0eb"
+        ]
+      },
+      "good-soft": {
+        "role": "tertiary",
+        "displayName": "Green Wash",
+        "canonical": "#e5eed6",
+        "tonalRamp": [
+          "#454740",
+          "#72776b",
+          "#a0a796",
+          "#cad1bc",
+          "#ecf2e0",
+          "#f2f6ea",
+          "#f8faf4",
+          "#fcfdfb"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Due Amber",
+        "canonical": "#8a5a00",
+        "tonalRamp": [
+          "#291b00",
+          "#452d00",
+          "#613f00",
+          "#794f00",
+          "#a78340",
+          "#c4ac80",
+          "#ded1b8",
+          "#f3eee6"
+        ]
+      },
+      "warn-soft": {
+        "role": "tertiary",
+        "displayName": "Amber Wash",
+        "canonical": "#f7e6bd",
+        "tonalRamp": [
+          "#4a4539",
+          "#7c735e",
+          "#ada184",
+          "#d9caa6",
+          "#f9ecce",
+          "#fbf2de",
+          "#fdf8ed",
+          "#fefcf8"
+        ]
+      },
+      "bad": {
+        "role": "tertiary",
+        "displayName": "Owed Red",
+        "canonical": "#b3171f",
+        "tonalRamp": [
+          "#360709",
+          "#5a0c10",
+          "#7d1016",
+          "#9e141b",
+          "#c65157",
+          "#d98b8f",
+          "#eabec0",
+          "#f7e8e9"
+        ]
+      },
+      "bad-soft": {
+        "role": "tertiary",
+        "displayName": "Red Wash",
+        "canonical": "#f6ddd5",
+        "tonalRamp": [
+          "#4a4240",
+          "#7b6e6a",
+          "#ac9b95",
+          "#d8c2bb",
+          "#f8e6e0",
+          "#faeeea",
+          "#fcf5f3",
+          "#fefcfb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles; the wordmark uses the same face at 34px (rail) and 60px (welcome)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings in sheets and dialog titles."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Money totals across the top of the ledger, tabular numerals."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card subheads, customer names, field groups."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All working text, tables, buttons, inputs."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels and table headers (headers in crimson)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet-stack",
+        "value": "0 1px 0 #d3c19b, 0 3px 0 -1px #f8f2e3, 0 4px 0 -1px #d3c19b, 0 14px 28px -18px rgb(74 40 20 / 0.35)",
+        "purpose": "Every card, ledger and table sheet; the hard edges are the pages beneath."
+      },
+      {
+        "name": "dialog-lift",
+        "value": "0 28px 60px -16px rgb(60 25 10 / 0.45)",
+        "purpose": "Confirm dialog only, over a rgb(42 29 20 / 0.45) backdrop."
+      },
+      {
+        "name": "tab-join",
+        "value": "0 1px 0 #f8f2e3",
+        "purpose": "Active divider tab covers the rule under it."
+      },
+      {
+        "name": "selected-column",
+        "value": "inset 0 -3px 0 #8e1b22",
+        "purpose": "Active total column on the ledger."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "All entrances, press and disclosure arrows."
+      },
+      {
+        "name": "press",
+        "value": "transform 160ms",
+        "purpose": "Buttons scale to 0.97 on press."
+      },
+      {
+        "name": "state",
+        "value": "120ms",
+        "purpose": "Background, border and color changes on hover."
+      },
+      {
+        "name": "enter",
+        "value": "200ms",
+        "purpose": "Dialog rises 8px from 0.98 scale; the Saved flash slides in 4px."
+      },
+      {
+        "name": "disclosure",
+        "value": "150ms",
+        "purpose": "Disclosure arrow rotates from -45deg to 45deg."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "All transitions and animations off under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "820px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action per view, in binding crimson.",
+      "html": "<button class=\"ds-btn-primary\">Save</button>",
+      "css": ".ds-btn-primary{font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 16px;border:1px solid #8e1b22;border-radius:4px;background:#8e1b22;color:#fff;font-weight:600;cursor:pointer;transition:background .12s,border-color .12s,transform 160ms cubic-bezier(.23,1,.32,1)}.ds-btn-primary:hover{background:#74141a;border-color:#74141a}.ds-btn-primary:active{transform:scale(.97)}.ds-btn-primary:focus-visible{outline:2px solid #8e1b22;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Every other action: bright page with a page-edge border.",
+      "html": "<button class=\"ds-btn\">Export to Excel</button>",
+      "css": ".ds-btn{font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 16px;border:1px solid #d3c19b;border-radius:4px;background:#fffbf2;color:#2a1d14;cursor:pointer;transition:background .12s,border-color .12s,transform 160ms cubic-bezier(.23,1,.32,1)}.ds-btn:hover{background:#fff;border-color:#b9a175}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid #8e1b22;outline-offset:2px}"
+    },
+    {
+      "name": "Received Button",
+      "kind": "button",
+      "refersTo": "button-received",
+      "description": "Ticks an EMI as received, at the end of a ledger row, in green ink.",
+      "html": "<button class=\"ds-btn-tick\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg>Received</button>",
+      "css": ".ds-btn-tick{display:inline-flex;align-items:center;gap:7px;font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;font-weight:600;padding:8px 16px;border:1px solid #1f6b3a;border-radius:4px;background:#fffbf2;color:#1f6b3a;cursor:pointer;white-space:nowrap;transition:background .12s,transform 160ms cubic-bezier(.23,1,.32,1)}.ds-btn-tick:hover{background:#e5eed6}.ds-btn-tick:active{transform:scale(.97)}.ds-btn-tick:focus-visible{outline:2px solid #8e1b22;outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Label above, bright page field with a page-edge border.",
+      "html": "<label class=\"ds-field\"><span>Customer name</span><input class=\"ds-input\" placeholder=\"Find a name or vehicle...\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:5px;font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;max-width:320px}.ds-field>span{font-size:13px;font-weight:600;color:#4a3828}.ds-input{font:inherit;padding:8px 11px;border:1px solid #d3c19b;border-radius:4px;background:#fffbf2;color:#2a1d14}.ds-input::placeholder{color:#7a6651}.ds-input:hover{border-color:#b9a175}.ds-input:focus-visible{outline:2px solid #8e1b22;outline-offset:2px}"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "The crimson cloth cover with the wordmark; the open page's tab reaches into the desk.",
+      "html": "<nav class=\"ds-rail\"><p class=\"ds-wm\">Vasooli<span>वसूली</span></p><button class=\"ds-nav on\">This month</button><button class=\"ds-nav\">Customers</button><button class=\"ds-nav\">Import</button></nav>",
+      "css": ".ds-rail{display:flex;flex-direction:column;gap:2px;width:240px;padding:24px 0 24px 18px;background-color:#8e1b22;background-image:linear-gradient(to left,#74141a 0 8px,transparent 8px),repeating-linear-gradient(45deg,rgb(255 255 255/.03) 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,rgb(0 0 0/.05) 0 1px,transparent 1px 4px);font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-wm{margin:0 0 24px 12px;font:400 34px/1 'Tiro Devanagari Hindi','Sitka Heading',Georgia,serif;color:#fff}.ds-wm span{display:block;margin-top:6px;font-size:17px;color:#e3a21a}.ds-nav{text-align:left;padding:11px 14px;border:0;border-radius:4px 0 0 4px;background:none;color:#f1d6c4;font:inherit;cursor:pointer}.ds-nav:hover{background:#a32a31;color:#fff}.ds-nav.on{background:#efe6d2;color:#8e1b22;font-weight:600}.ds-nav:focus-visible{outline:2px solid #e3a21a;outline-offset:-2px}"
+    },
+    {
+      "name": "Status Mark",
+      "kind": "chip",
+      "refersTo": "pill",
+      "description": "A dot and a word in ink; no background.",
+      "html": "<span class=\"ds-pill bad\">Overdue</span> <span class=\"ds-pill good\">Received</span> <span class=\"ds-pill due\">Due today</span> <span class=\"ds-pill assumed\">Assumed paid</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;gap:7px;margin-right:14px;font:600 14px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#6d5a48}.ds-pill::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}.ds-pill.bad{color:#b3171f}.ds-pill.good{color:#1f6b3a}.ds-pill.due{color:#8a5a00}.ds-pill.due::before{background:#e3a21a}.ds-pill.assumed{font-weight:400}.ds-pill.assumed::before{background:none;border:1.5px solid currentColor;width:5px;height:5px}"
+    },
+    {
+      "name": "Ledger Totals",
+      "kind": "custom",
+      "refersTo": "total-tab",
+      "description": "The signature: four money totals across a ledger page, in two inks, closed by a double crimson rule.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-totals\"><button class=\"on\"><span>All 3</span><strong>₹19,500</strong></button><button><span>Pending 1</span><strong>₹10,000</strong></button><button class=\"bad\"><span>Overdue 1</span><strong>₹10,000</strong></button><button class=\"good\"><span>Received 2</span><strong>₹9,500</strong></button></div></div>",
+      "css": ".ds-sheet{background:#f8f2e3;border:1px solid #d3c19b;border-radius:4px;overflow:hidden;box-shadow:0 1px 0 #d3c19b,0 3px 0 -1px #f8f2e3,0 4px 0 -1px #d3c19b,0 14px 28px -18px rgb(74 40 20/.35)}.ds-totals{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:3px double #8e1b22}.ds-totals button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:18px 24px 16px;border:0;border-right:1px solid #e6d8bb;background:none;cursor:pointer;font:13px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#6d5a48;text-align:left;transition:background .12s}.ds-totals button:last-child{border-right:0}.ds-totals button:hover{background:rgb(255 255 255/.5)}.ds-totals button.on{background:#fffbf2;color:#2a1d14;font-weight:600;box-shadow:inset 0 -3px 0 #8e1b22}.ds-totals strong{font:400 32px/1.15 'Tiro Devanagari Hindi','Sitka Heading',Georgia,serif;color:#2a1d14;font-variant-numeric:tabular-nums}.ds-totals .bad strong{color:#b3171f}.ds-totals .good strong{color:#1f6b3a}.ds-totals button:focus-visible{outline:2px solid #8e1b22;outline-offset:-2px}"
+    },
+    {
+      "name": "Ledger Sheet",
+      "kind": "card",
+      "refersTo": "ledger-sheet",
+      "description": "Every panel is a cream ledger page on the desk with a stacked-pages shadow.",
+      "html": "<section class=\"ds-card\"><h2>Company</h2><p>Name and phone shown in messages.</p></section>",
+      "css": ".ds-card{max-width:520px;padding:24px 28px;background:#f8f2e3;border:1px solid #d3c19b;border-radius:4px;color:#2a1d14;font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;box-shadow:0 1px 0 #d3c19b,0 3px 0 -1px #f8f2e3,0 4px 0 -1px #d3c19b,0 14px 28px -18px rgb(74 40 20/.35)}.ds-card h2{margin:0 0 12px;font:400 22px/1.2 'Tiro Devanagari Hindi','Sitka Heading',Georgia,serif}.ds-card p{margin:0;color:#6d5a48}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Business's Own Bahi-Khata",
+    "overview": "Vasooli looks like the red cloth-bound ledger an Indian finance office already keeps. A crimson binding runs down the left side as the navigation rail, with a darker spine at its fold. Every working surface is a cream ledger page lying on a warm desk, ruled in thin lines, with red column rules in tables. Money is written in two inks: red for what is owed, green for what came in. Totals are closed with a double rule, the way a munim closes a page.\n\nThe density is office-calm, not dashboard-busy. One page per screen, a serif title and a one-line status above it, then the sheet. The serif (Tiro Devanagari Hindi) is kept for the wordmark, page titles and money figures; everything people read or press is in Segoe UI, the face the office PC already speaks. The system is built to be read by someone with no training: plain words, large figures, one clear action per row.\n\nThe world was chosen to replace a grey card dashboard with an indigo accent. That look is the confirmed anti-reference.",
+    "keyCharacteristics": [
+      "Crimson cloth rail (240px) with a faint cross-hatch weave and an 8px darker spine.",
+      "Cream ledger sheets on a warm desk, with a stacked-pages shadow.",
+      "Red and green ink for money and status; turmeric only for marks and \"due\".",
+      "Double-ruled totals under money figures.",
+      "Square-ish 4px corners everywhere.",
+      "Serif for name, titles and figures; Segoe UI for all working text."
+    ],
+    "rules": [
+      {
+        "name": "The Two Inks Rule",
+        "body": "An amount is in red ink when it is owed and green ink when it came in. An assumed-paid amount stays in faded ink at normal weight. No other colors go on money.",
+        "section": "colors"
+      },
+      {
+        "name": "The Turmeric Is a Mark Rule",
+        "body": "Turmeric appears as dots, small fills, and the Devanagari line on the crimson cover. It never carries text on a cream page.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Crimson Rule",
+        "body": "Crimson is the binding and the action color. Do not add a second accent hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Serif Writes the Book Rule",
+        "body": "The serif is used only for the wordmark, page and section titles, and money totals. Buttons, labels, tables and forms stay in Segoe UI.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Every table and total uses tabular numerals, and amounts are right-aligned in their column.",
+        "section": "typography"
+      },
+      {
+        "name": "The Pages Not Cards Rule",
+        "body": "A panel is a ledger page: cream, edged, with the stack shadow. No floating white cards, no blur-only drop shadows at rest.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** put every panel on a ledger page (paper, 1px rule-2 border, sheet stack shadow, 4px corners).",
+      "**Do** write owed money in red ink (#b3171f) and received money in green ink (#1f6b3a), right-aligned with tabular numerals.",
+      "**Do** close a row of totals with a 3px double crimson rule.",
+      "**Do** keep the serif to the wordmark, titles and money figures, at weight 400.",
+      "**Do** keep Vasooli and वसूली together in the wordmark.",
+      "**Do** use one crimson primary button per view; everything else is a secondary or link button.",
+      "**Do** keep transitions short (120 to 200ms) on the ease-out curve, and drop them under reduced motion."
+    ],
+    "donts": [
+      "**Don't** return to the grey card dashboard with an indigo accent.",
+      "**Don't** use turmeric for text on cream; it is for marks only.",
+      "**Don't** add a second accent hue beside crimson.",
+      "**Don't** set buttons, labels, tables or form text in the serif.",
+      "**Don't** round corners past 4px on sheets and controls.",
+      "**Don't** float white cards with soft blur-only shadows; sheets sit on the desk."
+    ]
+  }
+}

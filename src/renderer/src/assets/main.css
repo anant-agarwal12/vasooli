@@ -166,7 +166,7 @@ main:focus {
   margin-top: 6px;
   font-family: var(--serif), 'Nirmala UI';
   font-size: 17px;
-  color: var(--turmeric);
+  color: #f2bd4a; /* turmeric, lifted to 5:1 on the binding */
 }
 .side nav {
   display: flex;
