@@ -211,7 +211,7 @@ function Preview(props: {
   return (
     <section className="card">
       <h2>{props.done ? 'Import finished' : 'Check before saving'}</h2>
-      <div className="tabs">
+      <div className="tabs counts">
         {(['new', 'updated', 'unchanged', 'rejected'] as const).map((s) => (
           <button key={s} className={s === show ? 'tab on' : 'tab'} onClick={() => setShow(s)}>
             {STATUS_TEXT[s]}: {counts[s]}
@@ -304,7 +304,7 @@ function OldDues(): React.JSX.Element | null {
           <tr>
             <th>Name</th>
             <th>Asset</th>
-            <th>EMI</th>
+            <th className="num">EMI</th>
             <th>Assumed paid</th>
             <th>EMIs behind</th>
             <th></th>
@@ -318,7 +318,7 @@ function OldDues(): React.JSX.Element | null {
                 <div className="muted small">{phone(d.mobile)}</div>
               </td>
               <td>{d.asset}</td>
-              <td>{rs(d.emiPaise)}</td>
+              <td className="amt">{rs(d.emiPaise)}</td>
               <td>
                 {d.assumedCount}, last {day(d.latestDue)}
               </td>

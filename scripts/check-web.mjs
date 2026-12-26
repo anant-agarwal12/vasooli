@@ -163,6 +163,7 @@ await page.getByRole('tab', { name: 'Backup' }).click()
 await page.getByRole('button', { name: 'Restore' }).first().click()
 const dialog = page.locator('dialog.confirm')
 await dialog.getByRole('heading').waitFor(quick)
+await page.waitForTimeout(400) // let the dialog finish appearing
 await page.screenshot({ path: join(process.argv[2] ?? tmpdir(), 'web-dialog.png') })
 await dialog.getByRole('button', { name: 'Cancel' }).click()
 await dialog.waitFor({ state: 'detached', timeout: 3000 })

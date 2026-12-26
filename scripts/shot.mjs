@@ -11,7 +11,13 @@ const app = await electron.launch({ args: ['.'], env: { ...process.env, VASOOLI_
 const page = await app.firstWindow()
 page.setDefaultTimeout(5000)
 await page.setViewportSize({ width: 1100, height: 760 })
-const shot = (name) => page.screenshot({ path: join(out, `${name}.png`), fullPage: true })
+// Long pages: grow the window to the page's height for one shot, so nothing is stitched.
+const shot = async (name) => {
+  const height = await page.evaluate(() => document.documentElement.scrollHeight)
+  await page.setViewportSize({ width: 1100, height: Math.max(760, height) })
+  await page.screenshot({ path: join(out, `${name}.png`) })
+  await page.setViewportSize({ width: 1100, height: 760 })
+}
 
 // First run: the welcome screen asks for the company before anything else.
 await page.getByText('Welcome to Vasooli').waitFor()

@@ -107,7 +107,7 @@ export function ThisMonth(props: {
               <th>Customer</th>
               <th>Asset</th>
               <th>Due date</th>
-              <th>Amount</th>
+              <th className="num">Amount</th>
               <th>Status</th>
               <th></th>
             </tr>

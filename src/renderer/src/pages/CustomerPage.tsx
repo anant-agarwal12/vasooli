@@ -8,7 +8,15 @@ import { EmiAction } from './EmiAction'
 import { MessageTable } from './MessageTable'
 import type { AgreementView } from '../../../shared/types'
 
-export function CustomerPage({ id, back }: { id: number; back: () => void }): React.JSX.Element {
+export function CustomerPage({
+  id,
+  back,
+  status
+}: {
+  id: number
+  back: () => void
+  status?: React.ReactNode
+}): React.JSX.Element {
   const [data, reload, error] = useLoad(() => call('customers.get', { id }), [id])
   const [editing, setEditing] = useState<'customer' | 'new' | AgreementView | null>(null)
 
@@ -49,6 +57,7 @@ export function CustomerPage({ id, back }: { id: number; back: () => void }): Re
           </button>
         </div>
       </div>
+      {status}
       {!!c.paused && <p className="warn">Reminders are paused for this customer.</p>}
 
       {agreements.map((a) => (
@@ -147,7 +156,7 @@ function Emis({ a, today }: { a: AgreementView; today: string }): React.JSX.Elem
             <tr>
               <th>EMI</th>
               <th>Due date</th>
-              <th>Amount</th>
+              <th className="num">Amount</th>
               <th>Status</th>
               <th></th>
             </tr>
@@ -157,7 +166,7 @@ function Emis({ a, today }: { a: AgreementView; today: string }): React.JSX.Elem
               <tr key={i.id}>
                 <td>{i.seq}</td>
                 <td>{day(i.dueDate)}</td>
-                <td>{rs(i.amountPaise)}</td>
+                <td className={`amt ${i.status}`}>{rs(i.amountPaise)}</td>
                 <td>
                   <Status status={i.status} />
                 </td>

@@ -132,7 +132,14 @@ function App(): React.JSX.Element {
   }
 
   let body: React.JSX.Element
-  if (customerId) body = <CustomerPage id={customerId} back={() => setCustomerId(null)} />
+  if (customerId)
+    body = (
+      <CustomerPage
+        id={customerId}
+        back={() => setCustomerId(null)}
+        status={info && <StatusLine info={info} go={go} />}
+      />
+    )
   else if (page === 'Customers') body = <Customers open={openCustomer} />
   else if (page === 'Settings') body = <Settings part={part} setPart={setPart} />
   else if (page === 'Import') body = <Import />
@@ -170,7 +177,7 @@ function App(): React.JSX.Element {
       </header>
       <main id="main" tabIndex={-1}>
         {!customerId && <h1>{page}</h1>}
-        {info && <StatusLine info={info} go={go} />}
+        {info && !customerId && <StatusLine info={info} go={go} />}
         {body}
       </main>
     </div>
