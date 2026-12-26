@@ -20,3 +20,6 @@ backups/
 *.csv
 !tests/fixtures/**
 *.docx
+
+# impeccable working files
+.impeccable/review/

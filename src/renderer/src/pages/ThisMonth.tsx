@@ -48,7 +48,7 @@ export function ThisMonth(props: {
   )
 
   return (
-    <>
+    <div className="ledger">
       <div className="tabs flat money">
         {FILTERS.map((f) => {
           const paise = data.rows
@@ -96,7 +96,7 @@ export function ThisMonth(props: {
         </section>
       )}
       {data.rows.length > 0 && rows.length === 0 && (
-        <p className="muted">
+        <p className="muted none">
           {term ? `Nobody matches "${q.trim()}".` : `No ${filter.toLowerCase()} EMIs this month.`}
         </p>
       )}
@@ -131,7 +131,7 @@ export function ThisMonth(props: {
                   </td>
                   <td>{i === 0 && r.asset}</td>
                   <td>{day(e.dueDate)}</td>
-                  <td>{rs(e.amountPaise)}</td>
+                  <td className={`amt ${e.status}`}>{rs(e.amountPaise)}</td>
                   <td>
                     <Status status={e.status} />
                   </td>
@@ -144,6 +144,6 @@ export function ThisMonth(props: {
           </tbody>
         </table>
       )}
-    </>
+    </div>
   )
 }
