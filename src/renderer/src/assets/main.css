@@ -41,20 +41,21 @@
   --binding-2: #74141a; /* its spine */
   --binding-3: #a32a31;
   --turmeric: #e3a21a; /* marks only, never text on cream */
-  --desk: #efe6d2;
-  --paper: #f8f2e3; /* a ledger page */
-  --paper-2: #fffbf2; /* inputs and the selected column */
-  --text: #2a1d14; /* brown-black ink */
-  --muted: #6d5a48;
-  --rule: #e6d8bb; /* ruled lines */
-  --rule-2: #d3c19b; /* page edges and input borders */
-  --rule-red: #e8c6c0; /* the red column rules */
-  --good: #1f6b3a;
-  --good-soft: #e5eed6;
-  --warn: #8a5a00;
-  --warn-soft: #f7e6bd;
-  --bad: #b3171f;
-  --bad-soft: #f6ddd5;
+  --desk: #e4ddd0; /* darker than the pages, so every sheet stands out */
+  --paper: #ffffff; /* a ledger page: white, for the sharpest text */
+  --paper-2: #fbf6ec; /* the selected column, quiet panels */
+  --text: #1a120c; /* near-black ink */
+  --muted: #554536;
+  --rule: #e2d9c8; /* ruled lines */
+  --rule-2: #c9bda6; /* page edges */
+  --rule-input: #b3a385; /* input and button borders, 3:1 on white */
+  --rule-red: #efcac4; /* the red column rules */
+  --good: #16723c;
+  --good-soft: #e3f3e8;
+  --warn: #855600;
+  --warn-soft: #fbedc9;
+  --bad: #c0141c;
+  --bad-soft: #fde6e4;
   --serif: 'Tiro Devanagari Hindi', 'Sitka Heading', Georgia, serif;
   --radius: 4px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -145,7 +146,7 @@ main:focus {
   flex-direction: column;
   gap: 30px;
   padding: 30px 0 20px 18px;
-  color: #fbeee0;
+  color: #fff3ea;
   background-color: var(--binding);
   /* a faint cloth weave, and the darker spine at the fold */
   background-image:
@@ -185,7 +186,7 @@ button.nav {
   border: 0;
   border-radius: var(--radius) 0 0 var(--radius);
   background: none;
-  color: #f1d6c4;
+  color: #ffe3d6;
   font-size: 15px;
 }
 button.nav:hover {
@@ -211,7 +212,7 @@ button.nav.on .icon {
 .side .company {
   margin: 0 18px -18px 12px;
   font-size: 13px;
-  color: #f1d6c4;
+  color: #ffe3d6;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -232,7 +233,7 @@ button.mode {
   border: 1px solid rgb(255 255 255 / 0.28);
   border-radius: var(--radius);
   background: rgb(0 0 0 / 0.12);
-  color: #fbeee0;
+  color: #fff3ea;
   font-size: 13px;
   line-height: 1.3;
 }
@@ -291,9 +292,9 @@ a {
 button {
   font: inherit;
   padding: 8px 16px;
-  border: 1px solid var(--rule-2);
+  border: 1px solid var(--rule-input);
   border-radius: var(--radius);
-  background: var(--paper-2);
+  background: #fff;
   color: var(--text);
   cursor: pointer;
   touch-action: manipulation;
@@ -307,8 +308,8 @@ button:active:not(:disabled) {
   transform: scale(0.97);
 }
 button:hover {
-  background: #fff;
-  border-color: #b9a175;
+  background: var(--paper-2);
+  border-color: #8f7d5f;
 }
 button.primary {
   background: var(--binding);
@@ -341,7 +342,7 @@ button:disabled {
   cursor: default;
 }
 button:disabled:hover {
-  background: var(--paper-2);
+  background: #fff;
   border-color: var(--rule-2);
 }
 button.primary:disabled:hover {
@@ -379,7 +380,8 @@ button.link.more {
   font-weight: 600;
 }
 button.tick {
-  border-color: var(--good);
+  border: 1.5px solid var(--good);
+  background: #fff;
   color: var(--good);
   font-weight: 600;
   white-space: nowrap;
@@ -403,16 +405,16 @@ select,
 textarea {
   font: inherit;
   padding: 8px 11px;
-  border: 1px solid var(--rule-2);
+  border: 1px solid var(--rule-input);
   border-radius: var(--radius);
-  background: var(--paper-2);
+  background: #fff;
   color: var(--text);
   width: 100%;
 }
 input:hover,
 select:hover,
 textarea:hover {
-  border-color: #b9a175;
+  border-color: #8f7d5f;
 }
 input:disabled {
   background: var(--desk);
@@ -420,7 +422,7 @@ input:disabled {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #7a6651; /* 5:1 on the input ground */
+  color: #6b5a47; /* 6:1 on white */
 }
 input[type='checkbox'],
 input[type='radio'] {
@@ -523,7 +525,7 @@ input.date {
 .field > span {
   font-size: 13px;
   font-weight: 600;
-  color: #4a3828;
+  color: #33261b;
 }
 .field small {
   font-size: 12px;
@@ -730,7 +732,8 @@ dialog.confirm .actions {
   box-shadow: inset 0 -3px 0 var(--binding);
 }
 .tabs.money .tab span {
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--muted);
 }
 .tabs.money .tab.on span {
@@ -1044,11 +1047,12 @@ main > div > table:not(.ledger table) {
 th {
   text-align: left;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--binding);
   padding: 11px 16px;
-  border-bottom: 1px solid var(--rule-red);
+  border-bottom: 2px solid var(--binding);
   background: none;
+  white-space: nowrap;
 }
 td {
   padding: 12px 16px;
@@ -1107,15 +1111,15 @@ table.log td.body {
   align-items: center;
   gap: 7px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--muted);
   white-space: nowrap;
 }
 .pill::before {
   content: '';
   flex: none;
-  width: 7px;
-  height: 7px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: currentColor;
 }
@@ -1149,8 +1153,8 @@ table.log td.body {
 .pill.upcoming::before {
   background: none;
   border: 1.5px solid currentColor;
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 /* ---------- reminder preview and history ---------- */
@@ -1225,7 +1229,7 @@ details.history li::marker {
 }
 .side .lead {
   margin: 0 0 0 12px;
-  color: #f1d6c4;
+  color: #ffe3d6;
   max-width: 260px;
   font-size: 16px;
 }

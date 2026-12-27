@@ -67,7 +67,7 @@
       "desk": {
         "role": "neutral",
         "displayName": "Desk",
-        "canonical": "#efe6d2",
+        "canonical": "#e4ddd0",
         "tonalRamp": [
           "#48453f",
           "#787369",
@@ -82,7 +82,7 @@
       "paper": {
         "role": "neutral",
         "displayName": "Ledger Page",
-        "canonical": "#f8f2e3",
+        "canonical": "#ffffff",
         "tonalRamp": [
           "#4a4944",
           "#7c7972",
@@ -97,7 +97,7 @@
       "paper-2": {
         "role": "neutral",
         "displayName": "Bright Page",
-        "canonical": "#fffbf2",
+        "canonical": "#fbf6ec",
         "tonalRamp": [
           "#4d4b49",
           "#807e79",
@@ -112,7 +112,7 @@
       "text": {
         "role": "neutral",
         "displayName": "Brown-Black Ink",
-        "canonical": "#2a1d14",
+        "canonical": "#1a120c",
         "tonalRamp": [
           "#0d0906",
           "#150e0a",
@@ -127,7 +127,7 @@
       "muted": {
         "role": "neutral",
         "displayName": "Faded Ink",
-        "canonical": "#6d5a48",
+        "canonical": "#554536",
         "tonalRamp": [
           "#211b16",
           "#362d24",
@@ -172,7 +172,7 @@
       "rule": {
         "role": "neutral",
         "displayName": "Ruled Line",
-        "canonical": "#e6d8bb",
+        "canonical": "#e2d9c8",
         "tonalRamp": [
           "#454138",
           "#736c5e",
@@ -187,7 +187,7 @@
       "rule-2": {
         "role": "neutral",
         "displayName": "Page Edge",
-        "canonical": "#d3c19b",
+        "canonical": "#c9bda6",
         "tonalRamp": [
           "#3f3a2f",
           "#6a604e",
@@ -217,7 +217,7 @@
       "rule-red": {
         "role": "neutral",
         "displayName": "Red Column Rule",
-        "canonical": "#e8c6c0",
+        "canonical": "#efcac4",
         "tonalRamp": [
           "#463b3a",
           "#746360",
@@ -232,7 +232,7 @@
       "good": {
         "role": "tertiary",
         "displayName": "Received Green",
-        "canonical": "#1f6b3a",
+        "canonical": "#16723c",
         "tonalRamp": [
           "#092011",
           "#10361d",
@@ -247,7 +247,7 @@
       "good-soft": {
         "role": "tertiary",
         "displayName": "Green Wash",
-        "canonical": "#e5eed6",
+        "canonical": "#e3f3e8",
         "tonalRamp": [
           "#454740",
           "#72776b",
@@ -262,7 +262,7 @@
       "warn": {
         "role": "tertiary",
         "displayName": "Due Amber",
-        "canonical": "#8a5a00",
+        "canonical": "#855600",
         "tonalRamp": [
           "#291b00",
           "#452d00",
@@ -277,7 +277,7 @@
       "warn-soft": {
         "role": "tertiary",
         "displayName": "Amber Wash",
-        "canonical": "#f7e6bd",
+        "canonical": "#fbedc9",
         "tonalRamp": [
           "#4a4539",
           "#7c735e",
@@ -292,7 +292,7 @@
       "bad": {
         "role": "tertiary",
         "displayName": "Owed Red",
-        "canonical": "#b3171f",
+        "canonical": "#c0141c",
         "tonalRamp": [
           "#360709",
           "#5a0c10",
@@ -307,7 +307,7 @@
       "bad-soft": {
         "role": "tertiary",
         "displayName": "Red Wash",
-        "canonical": "#f6ddd5",
+        "canonical": "#fde6e4",
         "tonalRamp": [
           "#4a4240",
           "#7b6e6a",
@@ -349,7 +349,7 @@
     "shadows": [
       {
         "name": "sheet-stack",
-        "value": "0 1px 0 #d3c19b, 0 3px 0 -1px #f8f2e3, 0 4px 0 -1px #d3c19b, 0 14px 28px -18px rgb(74 40 20 / 0.35)",
+        "value": "0 1px 0 #c9bda6, 0 3px 0 -1px #ffffff, 0 4px 0 -1px #c9bda6, 0 14px 28px -18px rgb(74 40 20 / 0.35)",
         "purpose": "Every card, ledger and table sheet; the hard edges are the pages beneath."
       },
       {
@@ -359,7 +359,7 @@
       },
       {
         "name": "tab-join",
-        "value": "0 1px 0 #f8f2e3",
+        "value": "0 1px 0 #ffffff",
         "purpose": "Active divider tab covers the rule under it."
       },
       {
@@ -422,7 +422,7 @@
       "refersTo": "button-secondary",
       "description": "Every other action: bright page with a page-edge border.",
       "html": "<button class=\"ds-btn\">Export to Excel</button>",
-      "css": ".ds-btn{font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 16px;border:1px solid #d3c19b;border-radius:4px;background:#fffbf2;color:#2a1d14;cursor:pointer;transition:background .12s,border-color .12s,transform 160ms cubic-bezier(.23,1,.32,1)}.ds-btn:hover{background:#fff;border-color:#b9a175}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid #8e1b22;outline-offset:2px}"
+      "css": ".ds-btn{font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;padding:8px 16px;border:1px solid #c9bda6;border-radius:4px;background:#fbf6ec;color:#1a120c;cursor:pointer;transition:background .12s,border-color .12s,transform 160ms cubic-bezier(.23,1,.32,1)}.ds-btn:hover{background:#fff;border-color:#b9a175}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid #8e1b22;outline-offset:2px}"
     },
     {
       "name": "Received Button",
@@ -430,7 +430,7 @@
       "refersTo": "button-received",
       "description": "Ticks an EMI as received, at the end of a ledger row, in green ink.",
       "html": "<button class=\"ds-btn-tick\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg>Received</button>",
-      "css": ".ds-btn-tick{display:inline-flex;align-items:center;gap:7px;font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;font-weight:600;padding:8px 16px;border:1px solid #1f6b3a;border-radius:4px;background:#fffbf2;color:#1f6b3a;cursor:pointer;white-space:nowrap;transition:background .12s,transform 160ms cubic-bezier(.23,1,.32,1)}.ds-btn-tick:hover{background:#e5eed6}.ds-btn-tick:active{transform:scale(.97)}.ds-btn-tick:focus-visible{outline:2px solid #8e1b22;outline-offset:2px}"
+      "css": ".ds-btn-tick{display:inline-flex;align-items:center;gap:7px;font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;font-weight:600;padding:8px 16px;border:1px solid #16723c;border-radius:4px;background:#fbf6ec;color:#16723c;cursor:pointer;white-space:nowrap;transition:background .12s,transform 160ms cubic-bezier(.23,1,.32,1)}.ds-btn-tick:hover{background:#e3f3e8}.ds-btn-tick:active{transform:scale(.97)}.ds-btn-tick:focus-visible{outline:2px solid #8e1b22;outline-offset:2px}"
     },
     {
       "name": "Text Field",
@@ -438,7 +438,7 @@
       "refersTo": "input",
       "description": "Label above, bright page field with a page-edge border.",
       "html": "<label class=\"ds-field\"><span>Customer name</span><input class=\"ds-input\" placeholder=\"Find a name or vehicle...\"></label>",
-      "css": ".ds-field{display:flex;flex-direction:column;gap:5px;font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;max-width:320px}.ds-field>span{font-size:13px;font-weight:600;color:#4a3828}.ds-input{font:inherit;padding:8px 11px;border:1px solid #d3c19b;border-radius:4px;background:#fffbf2;color:#2a1d14}.ds-input::placeholder{color:#7a6651}.ds-input:hover{border-color:#b9a175}.ds-input:focus-visible{outline:2px solid #8e1b22;outline-offset:2px}"
+      "css": ".ds-field{display:flex;flex-direction:column;gap:5px;font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;max-width:320px}.ds-field>span{font-size:13px;font-weight:600;color:#4a3828}.ds-input{font:inherit;padding:8px 11px;border:1px solid #c9bda6;border-radius:4px;background:#fbf6ec;color:#1a120c}.ds-input::placeholder{color:#7a6651}.ds-input:hover{border-color:#b9a175}.ds-input:focus-visible{outline:2px solid #8e1b22;outline-offset:2px}"
     },
     {
       "name": "Rail Navigation",
@@ -446,7 +446,7 @@
       "refersTo": "nav-item",
       "description": "The crimson cloth cover with the wordmark; the open page's tab reaches into the desk.",
       "html": "<nav class=\"ds-rail\"><p class=\"ds-wm\">Vasooli<span>वसूली</span></p><button class=\"ds-nav on\">This month</button><button class=\"ds-nav\">Customers</button><button class=\"ds-nav\">Import</button></nav>",
-      "css": ".ds-rail{display:flex;flex-direction:column;gap:2px;width:240px;padding:24px 0 24px 18px;background-color:#8e1b22;background-image:linear-gradient(to left,#74141a 0 8px,transparent 8px),repeating-linear-gradient(45deg,rgb(255 255 255/.03) 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,rgb(0 0 0/.05) 0 1px,transparent 1px 4px);font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-wm{margin:0 0 24px 12px;font:400 34px/1 'Tiro Devanagari Hindi','Sitka Heading',Georgia,serif;color:#fff}.ds-wm span{display:block;margin-top:6px;font-size:17px;color:#e3a21a}.ds-nav{text-align:left;padding:11px 14px;border:0;border-radius:4px 0 0 4px;background:none;color:#f1d6c4;font:inherit;cursor:pointer}.ds-nav:hover{background:#a32a31;color:#fff}.ds-nav.on{background:#efe6d2;color:#8e1b22;font-weight:600}.ds-nav:focus-visible{outline:2px solid #e3a21a;outline-offset:-2px}"
+      "css": ".ds-rail{display:flex;flex-direction:column;gap:2px;width:240px;padding:24px 0 24px 18px;background-color:#8e1b22;background-image:linear-gradient(to left,#74141a 0 8px,transparent 8px),repeating-linear-gradient(45deg,rgb(255 255 255/.03) 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,rgb(0 0 0/.05) 0 1px,transparent 1px 4px);font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-wm{margin:0 0 24px 12px;font:400 34px/1 'Tiro Devanagari Hindi','Sitka Heading',Georgia,serif;color:#fff}.ds-wm span{display:block;margin-top:6px;font-size:17px;color:#e3a21a}.ds-nav{text-align:left;padding:11px 14px;border:0;border-radius:4px 0 0 4px;background:none;color:#f1d6c4;font:inherit;cursor:pointer}.ds-nav:hover{background:#a32a31;color:#fff}.ds-nav.on{background:#e4ddd0;color:#8e1b22;font-weight:600}.ds-nav:focus-visible{outline:2px solid #e3a21a;outline-offset:-2px}"
     },
     {
       "name": "Status Mark",
@@ -454,7 +454,7 @@
       "refersTo": "pill",
       "description": "A dot and a word in ink; no background.",
       "html": "<span class=\"ds-pill bad\">Overdue</span> <span class=\"ds-pill good\">Received</span> <span class=\"ds-pill due\">Due today</span> <span class=\"ds-pill assumed\">Assumed paid</span>",
-      "css": ".ds-pill{display:inline-flex;align-items:center;gap:7px;margin-right:14px;font:600 14px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#6d5a48}.ds-pill::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}.ds-pill.bad{color:#b3171f}.ds-pill.good{color:#1f6b3a}.ds-pill.due{color:#8a5a00}.ds-pill.due::before{background:#e3a21a}.ds-pill.assumed{font-weight:400}.ds-pill.assumed::before{background:none;border:1.5px solid currentColor;width:5px;height:5px}"
+      "css": ".ds-pill{display:inline-flex;align-items:center;gap:7px;margin-right:14px;font:600 14px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#554536}.ds-pill::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}.ds-pill.bad{color:#c0141c}.ds-pill.good{color:#16723c}.ds-pill.due{color:#855600}.ds-pill.due::before{background:#e3a21a}.ds-pill.assumed{font-weight:400}.ds-pill.assumed::before{background:none;border:1.5px solid currentColor;width:5px;height:5px}"
     },
     {
       "name": "Ledger Totals",
@@ -462,7 +462,7 @@
       "refersTo": "total-tab",
       "description": "The signature: four money totals across a ledger page, in two inks, closed by a double crimson rule.",
       "html": "<div class=\"ds-sheet\"><div class=\"ds-totals\"><button class=\"on\"><span>All 3</span><strong>₹19,500</strong></button><button><span>Pending 1</span><strong>₹10,000</strong></button><button class=\"bad\"><span>Overdue 1</span><strong>₹10,000</strong></button><button class=\"good\"><span>Received 2</span><strong>₹9,500</strong></button></div></div>",
-      "css": ".ds-sheet{background:#f8f2e3;border:1px solid #d3c19b;border-radius:4px;overflow:hidden;box-shadow:0 1px 0 #d3c19b,0 3px 0 -1px #f8f2e3,0 4px 0 -1px #d3c19b,0 14px 28px -18px rgb(74 40 20/.35)}.ds-totals{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:3px double #8e1b22}.ds-totals button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:18px 24px 16px;border:0;border-right:1px solid #e6d8bb;background:none;cursor:pointer;font:13px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#6d5a48;text-align:left;transition:background .12s}.ds-totals button:last-child{border-right:0}.ds-totals button:hover{background:rgb(255 255 255/.5)}.ds-totals button.on{background:#fffbf2;color:#2a1d14;font-weight:600;box-shadow:inset 0 -3px 0 #8e1b22}.ds-totals strong{font:400 32px/1.15 'Tiro Devanagari Hindi','Sitka Heading',Georgia,serif;color:#2a1d14;font-variant-numeric:tabular-nums}.ds-totals .bad strong{color:#b3171f}.ds-totals .good strong{color:#1f6b3a}.ds-totals button:focus-visible{outline:2px solid #8e1b22;outline-offset:-2px}"
+      "css": ".ds-sheet{background:#ffffff;border:1px solid #c9bda6;border-radius:4px;overflow:hidden;box-shadow:0 1px 0 #c9bda6,0 3px 0 -1px #ffffff,0 4px 0 -1px #c9bda6,0 14px 28px -18px rgb(74 40 20/.35)}.ds-totals{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:3px double #8e1b22}.ds-totals button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:18px 24px 16px;border:0;border-right:1px solid #e2d9c8;background:none;cursor:pointer;font:13px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:#554536;text-align:left;transition:background .12s}.ds-totals button:last-child{border-right:0}.ds-totals button:hover{background:rgb(255 255 255/.5)}.ds-totals button.on{background:#fbf6ec;color:#1a120c;font-weight:600;box-shadow:inset 0 -3px 0 #8e1b22}.ds-totals strong{font:400 32px/1.15 'Tiro Devanagari Hindi','Sitka Heading',Georgia,serif;color:#1a120c;font-variant-numeric:tabular-nums}.ds-totals .bad strong{color:#c0141c}.ds-totals .good strong{color:#16723c}.ds-totals button:focus-visible{outline:2px solid #8e1b22;outline-offset:-2px}"
     },
     {
       "name": "Ledger Sheet",
@@ -470,7 +470,7 @@
       "refersTo": "ledger-sheet",
       "description": "Every panel is a cream ledger page on the desk with a stacked-pages shadow.",
       "html": "<section class=\"ds-card\"><h2>Company</h2><p>Name and phone shown in messages.</p></section>",
-      "css": ".ds-card{max-width:520px;padding:24px 28px;background:#f8f2e3;border:1px solid #d3c19b;border-radius:4px;color:#2a1d14;font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;box-shadow:0 1px 0 #d3c19b,0 3px 0 -1px #f8f2e3,0 4px 0 -1px #d3c19b,0 14px 28px -18px rgb(74 40 20/.35)}.ds-card h2{margin:0 0 12px;font:400 22px/1.2 'Tiro Devanagari Hindi','Sitka Heading',Georgia,serif}.ds-card p{margin:0;color:#6d5a48}"
+      "css": ".ds-card{max-width:520px;padding:24px 28px;background:#ffffff;border:1px solid #c9bda6;border-radius:4px;color:#1a120c;font:15px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;box-shadow:0 1px 0 #c9bda6,0 3px 0 -1px #ffffff,0 4px 0 -1px #c9bda6,0 14px 28px -18px rgb(74 40 20/.35)}.ds-card h2{margin:0 0 12px;font:400 22px/1.2 'Tiro Devanagari Hindi','Sitka Heading',Georgia,serif}.ds-card p{margin:0;color:#554536}"
     }
   ],
   "narrative": {
@@ -518,7 +518,7 @@
     ],
     "dos": [
       "**Do** put every panel on a ledger page (paper, 1px rule-2 border, sheet stack shadow, 4px corners).",
-      "**Do** write owed money in red ink (#b3171f) and received money in green ink (#1f6b3a), right-aligned with tabular numerals.",
+      "**Do** write owed money in red ink (#c0141c) and received money in green ink (#16723c), right-aligned with tabular numerals.",
       "**Do** close a row of totals with a 3px double crimson rule.",
       "**Do** keep the serif to the wordmark, titles and money figures, at weight 400.",
       "**Do** keep Vasooli and वसूली together in the wordmark.",
