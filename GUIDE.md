@@ -14,6 +14,7 @@ That is all. Reminders go out at the time set in Settings. Nothing is ever sent 
 
 - One customer: **Customers → Add customer**, then **Add agreement**.
 - Many customers: **Import** and choose your own Excel sheet as it is. The app finds the tab with the data and the columns it needs (name, mobile, monthly EMI, and a start date or first EMI date). Check anything marked **Found by its values**, press **Next**, check the preview, then save. Columns the app does not use are listed and left out. Importing the same sheet again adds nothing twice.
+- **A sheet laid out your own way.** The first time you import a layout the app has not seen, press **Match with AI**. The AI matches the columns once; check the ones marked **Matched by AI**, then save. That layout is now saved: next month the same sheet is matched at once, with no AI. If you change the sheet's columns, it counts as a new layout and you press **Match with AI** again. Saved layouts are listed in **Settings, Excel layouts**. Only the column headings and the shape of a few values go to the AI, never names, mobiles or amounts.
 - Old agreements from a sheet without paid EMIs are marked **Paid before the app**. If someone is really behind, use **Check old dues** on the Import page.
 
 ## Messages
@@ -46,6 +47,15 @@ A copy of everything is made every day, and the last 14 are kept. To go back to 
 # For the owner: starting it as a website
 
 In the project folder, run `npm install` once, then `npm run web`. Your browser opens `http://127.0.0.1:5199/`. Keep the black command window open: closing it stops reminders. The page works only on this PC.
+
+# For the owner: the AI key for Excel layouts
+
+1. Make an account at console.anthropic.com, add a little credit, and create an API key.
+2. In **Settings, Excel layouts**, paste it in **AI key** and press **Save key**.
+
+One match costs a few rupees and happens once per layout. The app uses Claude Opus 5.6, which needs the Console account's normal 30-day data retention (not zero data retention).
+
+To try it with made-up customers, run `node scripts/make-demo.mjs` followed by your own mobile numbers, for example `node scripts/make-demo.mjs 98xxxxxxxx 97xxxxxxxx`. Three sheets appear in `Documents\Vasooli demo`: a first layout, the same layout a month later, and a changed layout. Their dates are set from today, so one EMI is due in 3 days, one is due today, and one customer is two EMIs behind.
 
 # For the owner: setting up sending
 

@@ -114,8 +114,14 @@ export type SheetInfo = {
   /** Fields found by their values, not their header: staff should check these. */
   guessed: string[]
   remembered: boolean
+  /** saved: this layout was imported before. changed: other layouts were, not this one. */
+  layout: 'saved' | 'new' | 'changed'
+  /** An AI key is saved, so a new layout can be matched with AI. */
+  aiKey: boolean
   rowCount: number
 }
+
+export type SavedLayout = { id: number; columns: string[]; fields: number; updatedAt: string }
 
 export type OldDue = {
   agreementId: number

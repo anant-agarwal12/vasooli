@@ -17,6 +17,9 @@ import {
   readSheet,
   rejectedSheet,
   rememberedMapping,
+  isSavedLayout,
+  listLayouts,
+  forgetLayout,
   type Sheet
 } from './services/import'
 import { listOldDues, markBehind } from './services/oldDues'
@@ -46,6 +49,7 @@ import type { SheetInfo, TestNumber } from '../shared/types'
 import { matchSheet, FIELDS, type Mapping } from '../core/columns'
 import { indiaDate } from '../core/dates'
 import type { Handlers } from './ipc'
+import type { KeyName } from './secrets'
 
 export type Context = {
   db: Db
@@ -56,8 +60,10 @@ export type Context = {
   changed: () => void
   scheduler: SchedulerDeps
   /** Keys are encrypted by Windows; the window can only save them or see that one is saved. */
-  saveKey: (name: 'fast2sms' | 'meta', value: string) => void
-  hasKey: (name: 'fast2sms' | 'meta') => boolean
+  saveKey: (name: KeyName, value: string) => void
+  hasKey: (name: KeyName) => boolean
+  /** One AI call that matches a new layout's columns. Reads the saved key itself. */
+  aiMatch: (headers: string[], rows: unknown[][]) => Promise<{ mapping: Mapping; fields: string[] }>
   backups: {
     list: () => { name: string; size: number; modified: string }[]
     now: () => void
@@ -90,9 +96,10 @@ export function makeHandlers(ctx: Context): Handlers {
   let lastPreview: ReturnType<typeof previewImport> | null = null
   const openSheet = (choice?: { sheet: string; headerRow: number }): SheetInfo => {
     if (!file) throw new Error('Choose the file again')
-    sheet = readSheet(file.data, file.name, choice)
+    sheet = readSheet(file.data, file.name, choice, (h) => isSavedLayout(db, h))
     lastPreview = null
     const remembered = rememberedMapping(db, sheet.headers)
+    const anySaved = !!db.prepare('SELECT 1 FROM import_mappings LIMIT 1').get()
     const match = matchSheet(sheet.headers, sheet.rows)
     return {
       fileName: sheet.fileName,
@@ -104,6 +111,8 @@ export function makeHandlers(ctx: Context): Handlers {
       mapping: remembered ?? match.mapping,
       guessed: remembered ? [] : match.guessed,
       remembered: !!remembered,
+      layout: remembered ? 'saved' : anySaved ? 'changed' : 'new',
+      aiKey: ctx.hasKey('anthropic'),
       rowCount: sheet.rows.filter((r) => r.length).length
     }
   }
@@ -192,6 +201,19 @@ export function makeHandlers(ctx: Context): Handlers {
     'import.reread': (choice) => {
       if (!file) throw new Error('Choose the file again')
       return openSheet(choice)
+    },
+    'import.aiMatch': async () => {
+      const s = needSheet()
+      const result = await ctx.aiMatch(s.headers, s.rows)
+      // Staff may have chosen another file while the AI was thinking.
+      if (sheet !== s) throw new Error('The file changed. Press Match with AI again.')
+      audit(db, 'ai_match', `${result.fields.length} of ${s.headers.length} columns`)
+      return result
+    },
+    'layouts.list': () => ({ layouts: listLayouts(db), aiKey: ctx.hasKey('anthropic') }),
+    'layouts.forget': ({ id }) => {
+      forgetLayout(db, id)
+      ctx.changed()
     },
     'import.preview': ({ mapping }) => {
       lastPreview = previewImport(db, needSheet(), toMapping(mapping), today())

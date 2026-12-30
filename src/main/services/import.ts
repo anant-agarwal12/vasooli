@@ -44,6 +44,8 @@ export type Sheet = {
 
 type Grid = { raw: unknown[][]; shown: string[][] }
 
+const cells = (row: unknown[]): string[] => row.map((c) => String(c ?? '').trim())
+
 function grid(ws: XLSX.WorkSheet): Grid {
   const opts = { header: 1 as const, defval: null, blankrows: true }
   return {
@@ -60,7 +62,9 @@ function grid(ws: XLSX.WorkSheet): Grid {
 export function readSheet(
   data: Uint8Array,
   fileName: string,
-  choice: { sheet?: string; headerRow?: number } = {}
+  choice: { sheet?: string; headerRow?: number } = {},
+  /** Is this a saved layout? Saved layouts are found on any sheet and heading row. */
+  known: (headers: string[]) => boolean = () => false
 ): Sheet {
   const isCsv = /\.csv$/i.test(fileName)
   // CSV is read as plain text so that 05/01/2027 is never turned into 1 May by a US date guess.
@@ -68,6 +72,21 @@ export function readSheet(
   if (!wb.SheetNames.length) throw new Error('This file has no sheets')
   let sheetName = choice.sheet && wb.Sheets[choice.sheet] ? choice.sheet : ''
   let g: Grid | null = null
+  let savedRow = 0
+  if (!sheetName && !choice.headerRow) {
+    for (const name of wb.SheetNames) {
+      const candidate = grid(wb.Sheets[name])
+      const r = candidate.raw
+        .slice(0, 10)
+        .findIndex((row) => (row ?? []).some((c) => c !== null) && known(cells(row)))
+      if (r >= 0) {
+        sheetName = name
+        g = candidate
+        savedRow = r + 1
+        break
+      }
+    }
+  }
   if (!sheetName) {
     let best = -1
     for (const name of wb.SheetNames) {
@@ -85,8 +104,10 @@ export function readSheet(
   const h =
     choice.headerRow && choice.headerRow >= 1 && choice.headerRow <= all.length
       ? choice.headerRow - 1
-      : headerScore(all).row
-  const headers = (all[h] ?? []).map((c) => String(c ?? '').trim())
+      : savedRow
+        ? savedRow - 1
+        : headerScore(all).row
+  const headers = cells(all[h] ?? [])
   const rows: unknown[][] = []
   let firstRow = h + 2
   for (let r = h + 1; r < all.length; r++) {
@@ -131,6 +152,32 @@ export function rememberedMapping(db: Db, headers: string[]): Mapping | null {
     .prepare('SELECT mapping FROM import_mappings WHERE signature = ?')
     .get(signature(headers)) as { mapping: string } | undefined
   return row ? (JSON.parse(row.mapping) as Mapping) : null
+}
+
+export const isSavedLayout = (db: Db, headers: string[]): boolean =>
+  !!db.prepare('SELECT 1 FROM import_mappings WHERE signature = ?').get(signature(headers))
+
+export type SavedLayout = { id: number; columns: string[]; fields: number; updatedAt: string }
+
+/** Every Excel layout the office has imported, newest first. */
+export function listLayouts(db: Db): SavedLayout[] {
+  const rows = db
+    .prepare(
+      'SELECT id, signature, mapping, updated_at FROM import_mappings ORDER BY updated_at DESC'
+    )
+    .all() as { id: number; signature: string; mapping: string; updated_at: string }[]
+  return rows.map((r) => ({
+    id: r.id,
+    columns: r.signature.split('|').filter(Boolean),
+    fields: Object.values(JSON.parse(r.mapping) as Mapping).filter((v) => v !== null).length,
+    updatedAt: r.updated_at.slice(0, 10)
+  }))
+}
+
+/** Forgets a layout, so the next sheet like it is matched afresh. Imported customers stay. */
+export function forgetLayout(db: Db, id: number): void {
+  db.prepare('DELETE FROM import_mappings WHERE id = ?').run(id)
+  audit(db, 'layout_forgotten', String(id))
 }
 
 function saveMapping(db: Db, headers: string[], mapping: Mapping): void {

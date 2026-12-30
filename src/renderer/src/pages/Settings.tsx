@@ -6,6 +6,7 @@ import { useForm, useLoad } from '../util'
 import type { AssetType } from '../../../shared/schemas'
 import { ReminderSettings } from './ReminderSettings'
 import { Sending } from './Sending'
+import { KeyBox } from './SendingSetup'
 
 export function CompanyDetails(): React.JSX.Element {
   const [v, bind, setV] = useForm({
@@ -187,11 +188,80 @@ function Backups(): React.JSX.Element {
   )
 }
 
+function ExcelLayouts(): React.JSX.Element {
+  const [data, reload] = useLoad(() => call('layouts.list'), [])
+  const [error, setError] = useState<string | null>(null)
+  if (!data) return <section className="card">Loading…</section>
+  return (
+    <section className="card">
+      <h2>Excel layouts</h2>
+      <p className="muted">
+        The first time you import a sheet with a new layout, the AI matches its columns once. After
+        you import it, the layout is saved here and the same layout is matched without the AI. If
+        your sheet changes, it is a new layout and the AI matches it again.
+      </p>
+      <div className="grid">
+        <KeyBox name="anthropic" label="AI key (Claude API key)" saved={data.aiKey} />
+      </div>
+      <p className="muted small">
+        Get a key at console.anthropic.com, under API keys. The account needs some credit. Only the
+        column headings and the shape of a few values are sent, never names, mobiles or amounts.
+      </p>
+      <h3>Saved layouts</h3>
+      {data.layouts.length === 0 ? (
+        <p className="muted">None yet. Import a sheet to save its layout.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Columns</th>
+              <th className="num">Fields used</th>
+              <th>Saved on</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.layouts.map((l) => (
+              <tr key={l.id}>
+                <td className="body">{l.columns.join(', ')}</td>
+                <td className="amt">{l.fields}</td>
+                <td>{l.updatedAt}</td>
+                <td>
+                  <button
+                    className="link"
+                    onClick={() =>
+                      void confirmDialog({
+                        title: 'Forget this layout?',
+                        text: 'Customers already imported stay. The next sheet like this is matched afresh.',
+                        confirm: 'Forget',
+                        danger: true
+                      }).then((ok) => {
+                        if (ok)
+                          call('layouts.forget', { id: l.id })
+                            .then(reload)
+                            .catch((e: Error) => setError(e.message))
+                      })
+                    }
+                  >
+                    Forget
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <ErrorText text={error} />
+    </section>
+  )
+}
+
 const PARTS = {
   Sending: Sending,
   Reminders: ReminderSettings,
   Company: CompanyDetails,
   'Asset types': AssetTypes,
+  'Excel layouts': ExcelLayouts,
   Backup: Backups
 }
 export type Part = keyof typeof PARTS

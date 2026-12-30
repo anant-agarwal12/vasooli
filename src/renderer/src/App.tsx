@@ -142,7 +142,7 @@ function App(): React.JSX.Element {
     )
   else if (page === 'Customers') body = <Customers open={openCustomer} />
   else if (page === 'Settings') body = <Settings part={part} setPart={setPart} />
-  else if (page === 'Import') body = <Import />
+  else if (page === 'Import') body = <Import openSettings={() => go('Settings', 'Excel layouts')} />
   else if (page === 'Messages') body = <Messages />
   else body = <ThisMonth open={openCustomer} go={go} />
 

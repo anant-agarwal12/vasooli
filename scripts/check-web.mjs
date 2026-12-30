@@ -144,7 +144,7 @@ await page.getByRole('button', { name: 'Pause all sending' }).waitFor(quick)
 console.log('settings: pause and resume update at once: true')
 
 // Every page and every Settings tab opens without a page error.
-for (const part of ['Reminders', 'Company', 'Asset types', 'Backup', 'Sending']) {
+for (const part of ['Reminders', 'Company', 'Asset types', 'Excel layouts', 'Backup', 'Sending']) {
   await page.getByRole('tab', { name: part }).click()
   await page.locator('main .card').first().waitFor(quick)
 }

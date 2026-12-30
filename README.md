@@ -40,6 +40,13 @@ All names and numbers in these screenshots are made up.
 
 ![Small window](docs/screenshots/small-window.png)
 
+### Any Excel layout, matched once by AI
+
+A new layout is matched by Claude once; after import it is saved, and the same layout is matched next time with no AI call. Only headings and masked value shapes are sent.
+
+![Columns matched by AI](docs/screenshots/import-ai-match.png)
+![Saved Excel layouts](docs/screenshots/settings-excel-layouts.png)
+
 ## Run it
 
 ```bash
@@ -56,7 +63,11 @@ New installs start in **Simulate** mode, so nothing is really sent until a perso
 npm test
 npm run typecheck
 npm run lint
+node scripts/check-web.mjs   # after npm run build: drives the app in Edge
+node scripts/check-ai.mjs    # AI layout matching end to end, against a fake Claude server
 ```
+
+Demo sheets for the AI matching: `node scripts/make-demo.mjs [your mobiles]` writes three layouts to `Documents/Vasooli demo`. The AI key goes in **Settings, Excel layouts** (a Claude API key from console.anthropic.com).
 
 ## Docs
 

@@ -5,8 +5,8 @@ import { useFlash } from '../feedback'
 import { useLoad } from '../util'
 import type { SendingSetup as Setup } from '../../../shared/schemas'
 
-function KeyBox(props: {
-  name: 'fast2sms' | 'meta'
+export function KeyBox(props: {
+  name: 'fast2sms' | 'meta' | 'anthropic'
   label: string
   saved: boolean
 }): React.JSX.Element {

@@ -1,0 +1,206 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { openDb } from '../../src/main/db/connection'
+import {
+  confirmImport,
+  isSavedLayout,
+  listLayouts,
+  previewImport,
+  readSheet,
+  rememberedMapping,
+  type Sheet
+} from '../../src/main/services/import'
+import { aiMatch } from '../../src/main/services/aiMatch'
+import { maskValue, readAnswer, userPrompt } from '../../src/core/aiMatch'
+import { missingRequired, type Mapping } from '../../src/core/columns'
+
+// Fixtures from `node scripts/make-demo.mjs --fixtures`, dated for this day.
+const TODAY = '2027-02-01'
+const file = (name: string): Uint8Array => readFileSync(`tests/fixtures/${name}`)
+const load = (name: string, known?: (h: string[]) => boolean): Sheet =>
+  readSheet(file(name), name, {}, known)
+
+// What a good AI answer for each demo layout looks like.
+const ANSWER_A = {
+  matches: [
+    { field: 'name', column: 1 },
+    { field: 'mobile', column: 2 },
+    { field: 'vehicleNo', column: 3 },
+    { field: 'assetType', column: 4 },
+    { field: 'emi', column: 5 },
+    { field: 'tenure', column: 6 },
+    { field: 'firstEmiDate', column: 7 },
+    { field: 'emisPaid', column: 8 },
+    { field: 'agreementNo', column: 9 },
+    { field: 'principal', column: 10 }
+  ]
+}
+const ANSWER_B = {
+  matches: [
+    { field: 'agreementNo', column: 0 },
+    { field: 'name', column: 1 },
+    { field: 'mobile', column: 2 },
+    { field: 'vehicleNo', column: 3 },
+    { field: 'assetType', column: 4 },
+    { field: 'emi', column: 5 },
+    { field: 'tenure', column: 6 },
+    { field: 'firstEmiDate', column: 7 },
+    { field: 'emisPaid', column: 8 }
+  ]
+}
+
+/** A stand-in for the Claude API that records what it was sent. */
+function fakeApi(
+  answer: unknown,
+  status = 200,
+  stop = 'end_turn'
+): { fetchFn: typeof fetch; sent: { headers: Record<string, string>; body: string }[] } {
+  const sent: { headers: Record<string, string>; body: string }[] = []
+  const fetchFn = (async (_url: string, init: RequestInit) => {
+    sent.push({ headers: init.headers as Record<string, string>, body: String(init.body) })
+    const reply =
+      status === 200
+        ? {
+            stop_reason: stop,
+            content: [
+              { type: 'thinking', thinking: '' },
+              { type: 'text', text: JSON.stringify(answer) }
+            ]
+          }
+        : { error: { message: String(answer) } }
+    return new Response(JSON.stringify(reply), { status })
+  }) as unknown as typeof fetch
+  return { fetchFn, sent }
+}
+
+describe('AI column matching', () => {
+  it('hides real values: only headings and shapes are sent', () => {
+    expect(maskValue('Ramesh Kumar')).toBe('Aaaaaa Aaaaa')
+    expect(maskValue('98765 43210')).toBe('99999 99999')
+    expect(maskValue('रमेश')).toBe('xxxx')
+    const sheet = load('1-first-layout.xlsx')
+    const prompt = userPrompt(sheet.headers, sheet.rows)
+    for (const secret of ['Asha', 'Demo', '9000000001', 'MH12AB1001', 'SGF-101', '7500', '150000'])
+      expect(prompt).not.toContain(secret)
+    expect(prompt).toContain('Hafta (Rs)')
+  })
+
+  it('finds the heading row of a layout it has no words for', () => {
+    const sheet = load('1-first-layout.xlsx')
+    expect(sheet.headerRow).toBe(3)
+    expect(sheet.headers[1]).toBe('Grahak')
+    expect(missingRequired(readAnswer(ANSWER_A, sheet.headers, sheet.rows).mapping)).toEqual([])
+  })
+
+  it('drops AI matches that do not fit, instead of trusting them', () => {
+    const sheet = load('1-first-layout.xlsx')
+    const { mapping } = readAnswer(
+      {
+        matches: [
+          { field: 'mobile', column: 1 }, // names are not mobiles
+          { field: 'name', column: 1 },
+          { field: 'emi', column: 1 }, // column used twice
+          { field: 'tenure', column: 99 }, // no such column
+          { field: 'nonsense', column: 2 },
+          { field: 'emi', column: 5 }
+        ]
+      },
+      sheet.headers,
+      sheet.rows
+    )
+    expect(mapping).toEqual({ name: 1, emi: 5 })
+    expect(() => readAnswer({ wrong: true }, sheet.headers, sheet.rows)).toThrow(/not usable/)
+  })
+
+  it('calls Claude once with the key, the model and a JSON answer shape', async () => {
+    const sheet = load('1-first-layout.xlsx')
+    const api = fakeApi(ANSWER_A)
+    const r = await aiMatch('sk-test', sheet.headers, sheet.rows, api.fetchFn)
+    expect(r.mapping.emisPaid).toBe(8)
+    expect(api.sent).toHaveLength(1)
+    expect(api.sent[0].headers['x-api-key']).toBe('sk-test')
+    const body = JSON.parse(api.sent[0].body)
+    expect(body.model).toBe('claude-opus-5-6')
+    expect(body.output_config.format.type).toBe('json_schema')
+    expect(api.sent[0].body).not.toContain('Asha')
+  })
+
+  it('says plainly what went wrong', async () => {
+    const sheet = load('1-first-layout.xlsx')
+    const run = (a: ReturnType<typeof fakeApi>): Promise<unknown> =>
+      aiMatch('k', sheet.headers, sheet.rows, a.fetchFn)
+    await expect(run(fakeApi('invalid x-api-key', 401))).rejects.toThrow(/key was not accepted/)
+    await expect(run(fakeApi('Your credit balance is too low', 400))).rejects.toThrow(/no credit/)
+    await expect(run(fakeApi('Overloaded', 529))).rejects.toThrow(/busy/)
+    await expect(run(fakeApi(ANSWER_A, 200, 'refusal'))).rejects.toThrow(/yourself/)
+    await expect(run(fakeApi(ANSWER_A, 200, 'schema_enforcement_failed'))).rejects.toThrow(
+      /not usable/
+    )
+    const offline = (async () => {
+      throw new TypeError('fetch failed')
+    }) as unknown as typeof fetch
+    await expect(aiMatch('k', sheet.headers, sheet.rows, offline)).rejects.toThrow(/internet/)
+    // A data row picked as the headings is never sent.
+    await expect(aiMatch('k', ['Asha', '9876543210', 'x'], [], offline)).rejects.toThrow(/headings/)
+  })
+
+  it('asks again without the refusal fallback when the account cannot use it', async () => {
+    const sheet = load('1-first-layout.xlsx')
+    let n = 0
+    const fetchFn = (async () => {
+      n++
+      return n === 1
+        ? new Response(JSON.stringify({ error: { message: 'fallbacks: not allowed' } }), {
+            status: 400
+          })
+        : new Response(
+            JSON.stringify({
+              stop_reason: 'end_turn',
+              content: [{ type: 'text', text: JSON.stringify(ANSWER_A) }]
+            })
+          )
+    }) as unknown as typeof fetch
+    const r = await aiMatch('k', sheet.headers, sheet.rows, fetchFn)
+    expect(n).toBe(2)
+    expect(r.fields).toContain('name')
+  })
+
+  it('saves the layout on import, reuses it next month, and needs the AI again for a new format', () => {
+    const db = openDb(':memory:')
+    const known = (h: string[]): boolean => isSavedLayout(db, h)
+
+    // First import: the AI matched the columns.
+    const a = load('1-first-layout.xlsx', known)
+    expect(rememberedMapping(db, a.headers)).toBeNull()
+    const mapA = readAnswer(ANSWER_A, a.headers, a.rows).mapping
+    const first = confirmImport(db, a, mapA, TODAY)
+    expect(first.counts).toEqual({ new: 4, updated: 0, unchanged: 0, rejected: 0 })
+    const today = Object.fromEntries(first.rows.map((r) => [r.name, r.remindersToday]))
+    expect(today['Bharat Demo']).toBeGreaterThan(0) // due today
+    expect(today['Chetan Demo']).toBeGreaterThan(0) // two EMIs behind: overdue SMS
+    expect(today['Divya Demo']).toBe(0) // all paid
+    expect(first.rows.find((r) => r.name === 'Chetan Demo')?.overdueNow).toBe(2)
+    expect(listLayouts(db)).toHaveLength(1)
+
+    // Next month, same layout: found by itself, no AI.
+    const again = load('2-same-layout.xlsx', known)
+    const saved = rememberedMapping(db, again.headers) as Mapping
+    expect(saved).toEqual(mapA)
+    const second = previewImport(db, again, saved, TODAY)
+    expect(second.counts).toMatchObject({ new: 0, updated: 1, rejected: 0 }) // vehicle corrected
+
+    // A changed format is not a saved layout. Matched again, the same customers are found.
+    const b = load('3-changed-layout.xlsx', known)
+    expect(isSavedLayout(db, b.headers)).toBe(false)
+    const third = previewImport(db, b, readAnswer(ANSWER_B, b.headers, b.rows).mapping, TODAY)
+    expect(third.counts).toMatchObject({ new: 0, updated: 1, rejected: 0 })
+    const mapB = readAnswer(ANSWER_B, b.headers, b.rows).mapping
+    confirmImport(db, b, mapB, TODAY)
+    // Imported again with nothing to change, the layout is still kept.
+    db.prepare('DELETE FROM import_mappings WHERE signature <> ?').run('x')
+    expect(confirmImport(db, b, mapB, TODAY).counts).toMatchObject({ new: 0, updated: 0 })
+    expect(isSavedLayout(db, b.headers)).toBe(true)
+    confirmImport(db, load('1-first-layout.xlsx'), mapA, TODAY)
+    expect(listLayouts(db)).toHaveLength(2)
+  })
+})

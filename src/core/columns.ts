@@ -269,8 +269,8 @@ const EXACT_ONLY = new Set<FieldKey>([
   'assetType'
 ])
 
-type Kind = 'mobile' | 'date' | 'amount' | 'count' | 'vehicle' | 'text'
-const KIND: Partial<Record<FieldKey, Kind>> = {
+export type Kind = 'mobile' | 'date' | 'amount' | 'count' | 'vehicle' | 'text'
+export const KIND: Partial<Record<FieldKey, Kind>> = {
   name: 'text',
   surname: 'text',
   mobile: 'mobile',
@@ -312,7 +312,7 @@ export function looksLike(kind: Kind, v: unknown): boolean {
 }
 
 /** Share of the filled cells in a column that look right. Null when the column is empty. */
-function fit(kind: Kind, rows: unknown[][], col: number): number | null {
+export function fit(kind: Kind, rows: unknown[][], col: number): number | null {
   const vals = rows.map((r) => r[col]).filter((v) => v !== null && v !== undefined && v !== '')
   if (!vals.length) return null
   return vals.filter((v) => looksLike(kind, v)).length / vals.length
@@ -399,6 +399,22 @@ export function headerScore(rows: unknown[][]): { row: number; score: number } {
     if (score > bestScore) {
       best = r
       bestScore = score
+    }
+  }
+  // No known words (a layout the app has not seen): take the first row that reads like headings,
+  // three or more filled cells, none of them a mobile, date or amount, with data under it.
+  if (bestScore < 2) {
+    for (let r = 0; r < Math.min(10, rows.length - 1); r++) {
+      const cells = (rows[r] ?? []).filter((c) => c !== null && String(c).trim() !== '')
+      const next = (rows[r + 1] ?? []).filter((c) => c !== null && String(c).trim() !== '')
+      if (
+        cells.length >= 3 &&
+        next.length >= 2 &&
+        cells.every((c) => typeof c === 'string' && /\p{L}/u.test(c) && !looksLike('mobile', c))
+      ) {
+        if (r !== best) return { row: r, score: Math.max(0, bestScore) }
+        break
+      }
     }
   }
   return { row: best, score: Math.max(0, bestScore) }

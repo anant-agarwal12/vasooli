@@ -25,6 +25,7 @@ import type {
   TestNumber,
   PreviewDay,
   SchedulePreview,
+  SavedLayout,
   SheetInfo
 } from './types'
 
@@ -56,8 +57,11 @@ export const inputs = {
     sheet: z.string().max(200),
     headerRow: z.number().int().min(0).max(50) // 0: find it
   }),
+  'import.aiMatch': z.void(),
   'import.preview': mapping,
   'import.confirm': mapping,
+  'layouts.list': z.void(),
+  'layouts.forget': id,
   'import.saveRejected': z.void(),
   'import.blankSheet': z.void(),
   'oldDues.list': z.void(),
@@ -100,7 +104,7 @@ export const inputs = {
   'sending.getSetup': z.void(),
   'sending.saveSetup': sendingSetupSchema,
   'sending.saveKey': z.object({
-    name: z.enum(['fast2sms', 'meta']),
+    name: z.enum(['fast2sms', 'meta', 'anthropic']),
     value: z.string().trim().max(1000, 'Key: too long')
   }),
   'sending.test': z.object({
@@ -150,8 +154,11 @@ export type ApiOutputs = {
   'agreements.update': void
   'import.choose': SheetInfo | null
   'import.reread': SheetInfo
+  'import.aiMatch': { mapping: Partial<Record<string, number | null>>; fields: string[] }
   'import.preview': ImportPreview
   'import.confirm': ImportPreview
+  'layouts.list': { layouts: SavedLayout[]; aiKey: boolean }
+  'layouts.forget': void
   'import.saveRejected': boolean
   'import.blankSheet': boolean
   'oldDues.list': OldDue[]

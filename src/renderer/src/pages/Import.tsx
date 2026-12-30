@@ -73,6 +73,10 @@ function Match(props: {
   mapping: Mapping
   setMapping: (m: Mapping) => void
   reread: (choice: { sheet: string; headerRow: number }) => void
+  /** Fields the AI matched, shown for checking. */
+  aiFields: string[]
+  matchWithAi: () => void
+  openSettings: () => void
   onNext: () => void
   onBack: () => void
   busy: string | null
@@ -91,7 +95,8 @@ function Match(props: {
 
   const row = (f: Field): React.JSX.Element => {
     const c = col(f.key)
-    const guessed = sheet.guessed.includes(f.key)
+    const byAi = props.aiFields.includes(f.key)
+    const guessed = byAi || sheet.guessed.includes(f.key)
     return (
       <div key={f.key} className={`map-row${guessed ? ' guessed' : ''}`}>
         <label htmlFor={`map-${f.key}`}>{f.label}</label>
@@ -114,7 +119,11 @@ function Match(props: {
         </select>
         <span className="sample">
           {c !== null && (sheet.sample[0]?.[c] || <span className="muted">empty</span>)}
-          {guessed && <span className="hint">Found by its values. Please check.</span>}
+          {guessed && (
+            <span className="hint">
+              {byAi ? 'Matched by AI. Please check.' : 'Found by its values. Please check.'}
+            </span>
+          )}
         </span>
       </div>
     )
@@ -128,7 +137,7 @@ function Match(props: {
           <p className="muted">
             {sheet.rowCount} rows.{' '}
             {sheet.remembered
-              ? 'Using the column match from last time.'
+              ? 'Using your saved layout for this sheet. No AI call needed.'
               : 'Check what the app matched, then press Next.'}
           </p>
         </div>
@@ -162,6 +171,43 @@ function Match(props: {
         </div>
       </div>
 
+      {!sheet.remembered && (
+        <div className="note ai">
+          <p>
+            <strong>
+              {sheet.layout === 'changed'
+                ? 'This sheet is laid out differently from your saved layouts.'
+                : 'This is a new Excel layout.'}
+            </strong>{' '}
+            {props.aiFields.length
+              ? 'The AI matched the columns below. Check them, then press Next. After you import, this layout is saved and will not need the AI again.'
+              : 'Let the AI match the columns once. After you import, this layout is saved and next time it is matched without the AI. Only the headings and the shape of the values are sent, never names or numbers.'}
+          </p>
+          {sheet.aiKey ? (
+            <button
+              className={props.aiFields.length ? '' : 'primary'}
+              disabled={!!props.busy}
+              aria-busy={props.busy === 'AI is matching…'}
+              onClick={props.matchWithAi}
+            >
+              <Icon name="spark" />
+              {props.busy === 'AI is matching…'
+                ? 'AI is matching…'
+                : props.aiFields.length
+                  ? 'Match with AI again'
+                  : 'Match with AI'}
+            </button>
+          ) : (
+            <p className="muted small">
+              To match with AI, save the AI key in{' '}
+              <button className="link" onClick={props.openSettings}>
+                Settings, Excel layouts
+              </button>
+              . You can also match the columns yourself below.
+            </p>
+          )}
+        </div>
+      )}
       {ask.length > 0 && (
         <div className="map-group need">
           <h3>Still needed</h3>
@@ -199,6 +245,8 @@ function Match(props: {
 function Preview(props: {
   preview: ImportPreview
   done: boolean
+  /** A new layout is saved even when no row changes, so it needs no AI next time. */
+  layoutSaved: boolean
   onConfirm: () => void
   busy: string | null
   onBack: () => void
@@ -266,11 +314,14 @@ function Preview(props: {
         {!props.done && (
           <button
             className="primary"
-            disabled={saving === 0 || !!props.busy}
+            disabled={(saving === 0 && props.layoutSaved) || !!props.busy}
             aria-busy={!!props.busy}
             onClick={props.onConfirm}
           >
-            {props.busy ?? `Save ${saving} ${saving === 1 ? 'row' : 'rows'}`}
+            {props.busy ??
+              (saving === 0
+                ? 'Save this layout'
+                : `Save ${saving} ${saving === 1 ? 'row' : 'rows'}`)}
           </button>
         )}
         {counts.rejected > 0 && (
@@ -347,8 +398,9 @@ function OldDues(): React.JSX.Element | null {
   )
 }
 
-export function Import(): React.JSX.Element {
+export function Import(props: { openSettings: () => void }): React.JSX.Element {
   const [sheet, setSheet] = useState<SheetInfo | null>(null)
+  const [aiFields, setAiFields] = useState<string[]>([])
   const [mapping, setMapping] = useState<Mapping>({})
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [done, setDone] = useState(false)
@@ -356,6 +408,7 @@ export function Import(): React.JSX.Element {
 
   const reset = (): void => {
     setSheet(null)
+    setAiFields([])
     setPreview(null)
     setDone(false)
     setError(null)
@@ -374,12 +427,25 @@ export function Import(): React.JSX.Element {
       .finally(() => setBusy(null))
   }
 
+  const matchWithAi = (): void => {
+    setError(null)
+    setBusy('AI is matching…')
+    call('import.aiMatch')
+      .then((r) => {
+        setMapping(r.mapping as Mapping)
+        setAiFields(r.fields)
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(null))
+  }
+
   const reread = (choice: { sheet: string; headerRow: number }): void => {
     setError(null)
     call('import.reread', choice)
       .then((next) => {
         setSheet(next)
         setMapping(next.mapping as Mapping)
+        setAiFields([])
       })
       .catch((e: Error) => setError(e.message))
   }
@@ -393,6 +459,7 @@ export function Import(): React.JSX.Element {
           onChosen={(s) => {
             setSheet(s)
             setMapping(s.mapping as Mapping)
+            setAiFields([])
           }}
         />
       )}
@@ -402,6 +469,9 @@ export function Import(): React.JSX.Element {
           mapping={mapping}
           setMapping={setMapping}
           reread={reread}
+          aiFields={aiFields}
+          matchWithAi={matchWithAi}
+          openSettings={props.openSettings}
           onNext={() => run('import.preview')}
           busy={busy}
           onBack={reset}
@@ -412,6 +482,7 @@ export function Import(): React.JSX.Element {
         <Preview
           preview={preview}
           done={done}
+          layoutSaved={sheet.remembered}
           onConfirm={() => run('import.confirm')}
           busy={busy}
           onBack={done ? reset : () => setPreview(null)}

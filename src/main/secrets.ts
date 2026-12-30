@@ -5,7 +5,7 @@ import { getSetting, setSetting } from './db/settings'
 // Provider keys, encrypted by Windows for this user (C2). The plain key never reaches the
 // database, the logs or the window.
 
-export type KeyName = 'fast2sms' | 'meta'
+export type KeyName = 'fast2sms' | 'meta' | 'anthropic'
 
 export function saveKey(db: Db, name: KeyName, value: string): void {
   if (!value) return setSetting(db, `key_${name}`, '')
