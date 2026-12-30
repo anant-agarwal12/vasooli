@@ -50,7 +50,7 @@ In the project folder, run `npm install` once, then `npm run web`. Your browser 
 
 # For the owner: the AI key for Excel layouts
 
-1. Make an account at console.anthropic.com, add a little credit, and create an API key.
+1. Make an account in the Claude Console (platform.claude.com), add a little credit, and create an API key.
 2. In **Settings, Excel layouts**, paste it in **AI key** and press **Save key**.
 
 One match costs a few rupees and happens once per layout. The app uses Claude Opus 5.6, which needs the Console account's normal 30-day data retention (not zero data retention).

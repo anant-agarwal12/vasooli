@@ -67,7 +67,7 @@ node scripts/check-web.mjs   # after npm run build: drives the app in Edge
 node scripts/check-ai.mjs    # AI layout matching end to end, against a fake Claude server
 ```
 
-Demo sheets for the AI matching: `node scripts/make-demo.mjs [your mobiles]` writes three layouts to `Documents/Vasooli demo`. The AI key goes in **Settings, Excel layouts** (a Claude API key from console.anthropic.com).
+Demo sheets for the AI matching: `node scripts/make-demo.mjs [your mobiles]` writes three layouts to `Documents/Vasooli demo`. The AI key goes in **Settings, Excel layouts** (a Claude API key from the Claude Console, platform.claude.com).
 
 ## Docs
 

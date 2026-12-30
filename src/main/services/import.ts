@@ -151,7 +151,13 @@ export function rememberedMapping(db: Db, headers: string[]): Mapping | null {
   const row = db
     .prepare('SELECT mapping FROM import_mappings WHERE signature = ?')
     .get(signature(headers)) as { mapping: string } | undefined
-  return row ? (JSON.parse(row.mapping) as Mapping) : null
+  return row ? stored(row.mapping).fields : null
+}
+
+/** Saved as { fields, headers }; older rows hold the mapping alone. */
+function stored(json: string): { fields: Mapping; headers: string[] | null } {
+  const j = JSON.parse(json) as { fields?: Mapping; headers?: string[] } & Mapping
+  return j.fields ? { fields: j.fields, headers: j.headers ?? null } : { fields: j, headers: null }
 }
 
 export const isSavedLayout = (db: Db, headers: string[]): boolean =>
@@ -166,12 +172,15 @@ export function listLayouts(db: Db): SavedLayout[] {
       'SELECT id, signature, mapping, updated_at FROM import_mappings ORDER BY updated_at DESC'
     )
     .all() as { id: number; signature: string; mapping: string; updated_at: string }[]
-  return rows.map((r) => ({
-    id: r.id,
-    columns: r.signature.split('|').filter(Boolean),
-    fields: Object.values(JSON.parse(r.mapping) as Mapping).filter((v) => v !== null).length,
-    updatedAt: r.updated_at.slice(0, 10)
-  }))
+  return rows.map((r) => {
+    const s = stored(r.mapping)
+    return {
+      id: r.id,
+      columns: (s.headers ?? r.signature.split('|')).filter(Boolean),
+      fields: Object.values(s.fields).filter((v) => v !== null && v !== undefined).length,
+      updatedAt: r.updated_at.slice(0, 10)
+    }
+  })
 }
 
 /** Forgets a layout, so the next sheet like it is matched afresh. Imported customers stay. */
@@ -184,7 +193,7 @@ function saveMapping(db: Db, headers: string[], mapping: Mapping): void {
   db.prepare(
     `INSERT INTO import_mappings (signature, mapping) VALUES (?, ?)
      ON CONFLICT(signature) DO UPDATE SET mapping = excluded.mapping, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
-  ).run(signature(headers), JSON.stringify(mapping))
+  ).run(signature(headers), JSON.stringify({ fields: mapping, headers }))
 }
 
 // ---- turning one row into a customer and an agreement ----

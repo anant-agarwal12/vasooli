@@ -44,8 +44,10 @@ const serial = (iso) => {
   return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000
 }
 
-// Made-up customers. Mobiles are yours when given, else fake.
+// Made-up customers. Mobiles are yours when given, else fake; one customer per mobile.
+// File numbers carry the date, so sheets made on another day are new agreements, not repeats.
 const late = addDays(today, -5)
+const tag = today.slice(5).replace('-', '')
 const people = [
   {
     no: 'SGF-101',
@@ -91,7 +93,9 @@ const people = [
     paid: 3,
     loan: 95000
   }
-].map((p, i) => ({ ...p, mobile: mobiles[i % mobiles.length] }))
+]
+  .slice(0, mobiles.length)
+  .map((p, i) => ({ ...p, no: `SGF-${tag}-${i + 1}`, mobile: mobiles[i] }))
 
 function write(name, title, head, rows, dateCols) {
   const aoa = title ? [[title], [], head, ...rows] : [head, ...rows]

@@ -1006,7 +1006,7 @@ details.template > .error {
   align-items: center;
   justify-content: space-between;
   gap: 10px 20px;
-  margin: 0 0 18px;
+  margin: 18px 0;
   border-left: 3px solid var(--binding);
   white-space: normal;
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { ErrorText, Field, Flash } from '../ui'
 import { confirmDialog, useFlash } from '../feedback'
-import { useForm, useLoad } from '../util'
+import { day, useForm, useLoad } from '../util'
 import type { AssetType } from '../../../shared/schemas'
 import { ReminderSettings } from './ReminderSettings'
 import { Sending } from './Sending'
@@ -204,8 +204,9 @@ function ExcelLayouts(): React.JSX.Element {
         <KeyBox name="anthropic" label="AI key (Claude API key)" saved={data.aiKey} />
       </div>
       <p className="muted small">
-        Get a key at console.anthropic.com, under API keys. The account needs some credit. Only the
-        column headings and the shape of a few values are sent, never names, mobiles or amounts.
+        Get a key in the Claude Console (platform.claude.com), under API keys. The account needs
+        some credit. Only the column headings and the shape of a few values are sent, never names,
+        mobiles or amounts.
       </p>
       <h3>Saved layouts</h3>
       {data.layouts.length === 0 ? (
@@ -225,7 +226,7 @@ function ExcelLayouts(): React.JSX.Element {
               <tr key={l.id}>
                 <td className="body">{l.columns.join(', ')}</td>
                 <td className="amt">{l.fields}</td>
-                <td>{l.updatedAt}</td>
+                <td>{day(l.updatedAt)}</td>
                 <td>
                   <button
                     className="link"

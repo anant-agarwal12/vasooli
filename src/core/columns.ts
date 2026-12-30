@@ -252,7 +252,9 @@ const norm = (h: unknown): string =>
 
 /** Same headers give the same signature, so a remembered match can be found again. */
 export function signature(headers: unknown[]): string {
-  return headers.map(norm).join('|')
+  const h = headers.map(norm)
+  while (h.length && h[h.length - 1] === '') h.pop() // a stray cell to the right changes nothing
+  return h.join('|')
 }
 
 // A wrong guess here could send a false overdue message, so these match only on the exact header.

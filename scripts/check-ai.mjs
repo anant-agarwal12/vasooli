@@ -169,9 +169,7 @@ console.log('saved layouts listed:', await page.locator('main table tbody tr').c
 await shot('settings-excel-layouts.png')
 
 const sent = calls.map((c) => c.body).join('\n')
-const leaked = ['Asha', 'Demo', '9000000001', 'MH12AB1001', 'SGF-101'].filter((s) =>
-  sent.includes(s)
-)
+const leaked = ['Asha', 'Demo', '9000000001', 'MH12AB1001', 'SGF-'].filter((s) => sent.includes(s))
 console.log('nothing private sent to the AI:', leaked.length === 0, leaked)
 console.log(
   'key reached the AI server:',

@@ -13,6 +13,9 @@ import {
 import { aiMatch } from '../../src/main/services/aiMatch'
 import { maskValue, readAnswer, userPrompt } from '../../src/core/aiMatch'
 import { missingRequired, type Mapping } from '../../src/core/columns'
+import { saveCompany } from '../../src/main/db/company'
+import { replan, runTick } from '../../src/main/services/scheduler'
+import { simulateSender } from '../../src/main/senders/simulate'
 
 // Fixtures from `node scripts/make-demo.mjs --fixtures`, dated for this day.
 const TODAY = '2027-02-01'
@@ -80,7 +83,7 @@ describe('AI column matching', () => {
     expect(maskValue('रमेश')).toBe('xxxx')
     const sheet = load('1-first-layout.xlsx')
     const prompt = userPrompt(sheet.headers, sheet.rows)
-    for (const secret of ['Asha', 'Demo', '9000000001', 'MH12AB1001', 'SGF-101', '7500', '150000'])
+    for (const secret of ['Asha', 'Demo', '9000000001', 'MH12AB1001', 'SGF-0201', '7500', '150000'])
       expect(prompt).not.toContain(secret)
     expect(prompt).toContain('Hafta (Rs)')
   })
@@ -163,6 +166,38 @@ describe('AI column matching', () => {
     const r = await aiMatch('k', sheet.headers, sheet.rows, fetchFn)
     expect(n).toBe(2)
     expect(r.fields).toContain('name')
+  })
+
+  it('an imported demo sheet brings up its reminders that same afternoon (Simulate)', async () => {
+    const db = openDb(':memory:')
+    saveCompany(db, {
+      name: 'Demo Finance',
+      phone: '98765 00000',
+      address: '',
+      grievanceName: '',
+      grievancePhone: '',
+      grievanceEmail: '',
+      grievanceAddress: ''
+    })
+    const deps = {
+      db,
+      now: () => new Date('2027-02-01T15:00:00+05:30'),
+      getSender: (mode: string, ch: 'whatsapp' | 'sms') =>
+        mode === 'simulate' ? simulateSender(ch) : null
+    }
+    await runTick(deps) // the 10:00 run is over, with nobody to remind
+    const a = load('1-first-layout.xlsx')
+    confirmImport(db, a, readAnswer(ANSWER_A, a.headers, a.rows).mapping, TODAY)
+    replan(deps)
+    await runTick(deps)
+    const sent = db
+      .prepare('SELECT kind, channel, status, recipient_name AS name FROM messages ORDER BY kind')
+      .all()
+    expect(sent).toEqual([
+      { kind: 'due_today', channel: 'whatsapp', status: 'simulated', name: 'Bharat Demo' },
+      { kind: 'overdue', channel: 'sms', status: 'simulated', name: 'Chetan Demo' },
+      { kind: 'upcoming', channel: 'whatsapp', status: 'simulated', name: 'Asha Demo' }
+    ])
   })
 
   it('saves the layout on import, reuses it next month, and needs the AI again for a new format', () => {

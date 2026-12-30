@@ -314,7 +314,9 @@ function Preview(props: {
         {!props.done && (
           <button
             className="primary"
-            disabled={(saving === 0 && props.layoutSaved) || !!props.busy}
+            disabled={
+              (saving === 0 && (props.layoutSaved || counts.unchanged === 0)) || !!props.busy
+            }
             aria-busy={!!props.busy}
             onClick={props.onConfirm}
           >
