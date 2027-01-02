@@ -108,7 +108,7 @@ export async function aiMatch(
 
 // Gemini, the default: a free key from Google AI Studio works. Same prompt, same answer check.
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models'
-export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-flash-latest']
+export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite']
 
 function geminiUrl(model: string): string {
   const o = process.env.VASOOLI_GEMINI_URL
@@ -165,14 +165,19 @@ export async function geminiMatch(
       })
     }
     const msg = reply.error?.message ?? ''
-    // Model renamed or retired: try the next name.
-    if (res.status === 404 && models.length > 1) {
-      models = models.slice(1)
+    // Status only: the key and the web address are never logged.
+    if (!res.ok) console.warn(`[ai] ${models[0]}${schema ? '' : ' (no schema)'}: ${res.status}`)
+    // Older API without the JSON Schema field, or a server error on it: ask again without it,
+    // the answer is still checked.
+    const schemaTrouble = /schema|unknown name|invalid json payload/i.test(msg)
+    if (schema && ((res.status === 400 && schemaTrouble) || res.status >= 500)) {
+      schema = false
       continue
     }
-    // Older API without the JSON Schema field: ask again, the answer is still checked.
-    if (res.status === 400 && schema && /schema|unknown name|invalid json payload/i.test(msg)) {
-      schema = false
+    // Model renamed, retired, overloaded or out of free quota: try the next one, with the schema.
+    if ((res.status === 404 || res.status === 429 || res.status >= 500) && models.length > 1) {
+      models = models.slice(1)
+      schema = true
       continue
     }
     break
@@ -186,8 +191,9 @@ export async function geminiMatch(
     if (res.status === 429) {
       throw new Error('The free AI limit is used up for now. Please try again in a minute.')
     }
-    if (res.status >= 500)
-      throw new Error('The AI is busy right now. Please try again in a minute.')
+    if (res.status >= 500) {
+      throw new Error(`The AI is busy right now (${res.status}). Please try again in a minute.`)
+    }
     throw new Error(`The AI could not match the columns (${res.status}: ${short(msg)})`)
   }
   const cand = reply.candidates?.[0]

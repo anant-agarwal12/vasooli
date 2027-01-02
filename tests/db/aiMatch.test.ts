@@ -214,6 +214,13 @@ describe('AI column matching', () => {
       /key was not accepted/
     )
     await expect(run(fail(429, 'Resource exhausted'))).rejects.toThrow(/free AI limit/)
+    let n = 0
+    const busy = (async () => {
+      n++
+      return new Response(JSON.stringify({ error: { message: 'overloaded' } }), { status: 503 })
+    }) as unknown as typeof fetch
+    await expect(run(busy)).rejects.toThrow(/busy right now \(503\)/)
+    expect(n).toBe(6) // each model with and without the schema
     const blocked = (async () =>
       new Response(
         JSON.stringify({ promptFeedback: { blockReason: 'OTHER' } })

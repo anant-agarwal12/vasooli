@@ -139,6 +139,14 @@ function Match(props: {
             {sheet.remembered
               ? 'Using your saved layout for this sheet. No AI call needed.'
               : 'Check what the app matched, then press Next.'}
+            {sheet.remembered && sheet.aiKey && (
+              <>
+                {' '}
+                <button className="link" disabled={!!props.busy} onClick={props.matchWithAi}>
+                  {props.busy === 'AI is matching…' ? 'AI is matching…' : 'Match with AI again'}
+                </button>
+              </>
+            )}
           </p>
         </div>
         <div className="inline source">
