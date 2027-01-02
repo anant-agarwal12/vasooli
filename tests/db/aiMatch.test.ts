@@ -222,7 +222,26 @@ describe('AI column matching', () => {
       return new Response(JSON.stringify({ error: { message: 'overloaded' } }), { status: 503 })
     }) as unknown as typeof fetch
     await expect(run(busy)).rejects.toThrow(/busy right now \(503\)/)
-    expect(n).toBe(6) // each model with and without the schema
+    expect(n).toBe(3) // each model once
+    // A model that hangs: the next one answers.
+    let m = 0
+    const hangThenAnswer = (async (url: string) => {
+      m++
+      if (url.includes('gemini-3.8-flash')) {
+        const e = new Error('timed out')
+        e.name = 'TimeoutError'
+        throw e
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            { finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(ANSWER_A) }] } }
+          ]
+        })
+      )
+    }) as unknown as typeof fetch
+    expect((await run(hangThenAnswer)) as { fields: string[] }).toHaveProperty('fields')
+    expect(m).toBe(2)
     const blocked = (async () =>
       new Response(
         JSON.stringify({ promptFeedback: { blockReason: 'OTHER' } })

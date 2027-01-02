@@ -108,6 +108,8 @@ export async function aiMatch(
 
 // Gemini, the default: a free key from Google AI Studio works. Same prompt, same answer check.
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models'
+/** Per model. Overloaded models can hang; the next one is tried instead. */
+export const GEMINI_WAIT_MS = 30_000
 export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite']
 
 function geminiUrl(model: string): string {
@@ -153,11 +155,18 @@ export async function geminiMatch(
             ...(schema ? { responseJsonSchema: ANSWER_SCHEMA } : {})
           }
         }),
-        signal: AbortSignal.timeout(120_000)
+        signal: AbortSignal.timeout(GEMINI_WAIT_MS)
       })
       reply = (await res.json().catch(() => ({}))) as GeminiReply
     } catch (e) {
       if (e instanceof Error && e.name === 'TimeoutError') {
+        // A model that hangs is often just overloaded: try the next one before giving up.
+        console.warn(`[ai] ${models[0]}: no answer in time`)
+        if (models.length > 1) {
+          models = models.slice(1)
+          schema = true
+          continue
+        }
         throw new Error('The AI took too long. Please try again.', { cause: e })
       }
       throw new Error('Could not reach the AI. Check the internet connection and try again.', {
@@ -167,10 +176,9 @@ export async function geminiMatch(
     const msg = reply.error?.message ?? ''
     // Status only: the key and the web address are never logged.
     if (!res.ok) console.warn(`[ai] ${models[0]}${schema ? '' : ' (no schema)'}: ${res.status}`)
-    // Older API without the JSON Schema field, or a server error on it: ask again without it,
-    // the answer is still checked.
+    // Older API without the JSON Schema field: ask again without it, the answer is still checked.
     const schemaTrouble = /schema|unknown name|invalid json payload/i.test(msg)
-    if (schema && ((res.status === 400 && schemaTrouble) || res.status >= 500)) {
+    if (schema && res.status === 400 && schemaTrouble) {
       schema = false
       continue
     }
