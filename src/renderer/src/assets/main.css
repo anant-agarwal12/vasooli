@@ -1335,7 +1335,6 @@ details.history li::marker {
 .setnav button.on {
   background: var(--paper);
   border-color: var(--rule-2);
-  box-shadow: inset 3px 0 0 var(--binding);
 }
 .setnav button.on strong {
   color: var(--binding);
