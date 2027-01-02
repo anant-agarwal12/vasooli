@@ -8,7 +8,11 @@ Vasooli sends EMI reminders by itself, every day, while the PC is on. You only n
 2. When a customer pays, press **Received** next to that EMI. Their reminders stop at once. On a customer's page, **Other day** lets you pick the date it came in.
 3. Ticked the wrong one? Press **Undo**, and write why.
 
-That is all. Reminders go out at the time set in Settings. Nothing is ever sent before 8 am or after 7 pm.
+That is all. Reminders go out by themselves every day at the time set in **Settings → Reminders** (10:00 am at first). Customers imported or added after that time get theirs at once. Nothing real is ever sent before 8 am or after 7 pm.
+
+**Send now.** To send today's reminders without waiting for the set time, press **Send now** at the top of any page, or **Send today's reminders now** on **Messages**. Real messages still go only between 8 am and 7 pm. In Simulate mode nothing really goes out, so Send now works at any hour.
+
+**Language.** In **Settings → Reminders → Message wording**, choose **English** or **हिंदी Hindi**. All five messages change to the standard wording in that language. Any changes you made to the wording, and the approved template IDs, are cleared, because each wording needs its own approval.
 
 ## Adding customers
 
@@ -54,6 +58,8 @@ In the project folder, run `npm install` once, then `npm run web`. Your browser 
 2. In **Settings, Excel layouts**, paste it in **AI key (Gemini API key)** and press **Save key**.
 
 A match happens once per layout. On Google's free plan, what is sent may be used to improve Google's products; only headings and masked value shapes are sent. A Claude API key (platform.claude.com) can be saved instead; if both are saved, Gemini is used. Claude Opus 5.6 needs the Console account's normal 30-day data retention.
+
+For a fuller demo, `node scripts/make-demo.mjs <your mobiles> --big` writes a 60-customer register and a 15-loan sheet in another layout (`--rows 100` for more). Your mobiles go first; the rest are fake.
 
 For a demo video with your own phones, `node scripts/make-demo.mjs <up to 3 mobiles> --video` writes two sheets to `Documents\Vasooli demo`: one layout with a customer per mobile (due in 3 days, due today, overdue), and a second layout with a new loan for the first mobile, due today.
 

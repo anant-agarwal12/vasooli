@@ -8,6 +8,7 @@
 // With your own mobiles (they stay on this PC, outside the repository):
 //   node scripts/make-demo.mjs 98xxxxxxxx 97xxxxxxxx 96xxxxxxxx 95xxxxxxxx
 // Options: --out <folder>  --today YYYY-MM-DD  --fixtures (fake numbers, fixed date, tests/fixtures)
+// --big [--rows 60]: a fuller register, see below.
 // --video: two sheets for a recording instead. A-three-customers.xlsx (one layout, one customer
 // per mobile: due in 3 days, due today, overdue) and B-new-format.xlsx (other headings, one new
 // loan for the first mobile, due today, so the AI must match it and a message goes out).
@@ -146,6 +147,142 @@ const rowA = (p, i, paid = p.paid) => [
   p.loan
 ]
 const title = 'Shree Ganesh Auto Finance - EMI register (demo, made-up customers)'
+// --big: a fuller register for a demo. A-big-register.xlsx has --rows customers (default 60),
+// B-big-new-format.xlsx 15 new loans in other headings. Your mobiles go first, the rest are fake.
+if (args.includes('--big')) {
+  let seed = 7
+  const rnd = (n) => {
+    seed = (seed * 16807) % 2147483647
+    return seed % n
+  }
+  const FIRST = [
+    'Ramesh',
+    'Sunita',
+    'Imran',
+    'Kavita',
+    'Suresh',
+    'Anjali',
+    'Harpreet',
+    'Mohan',
+    'Fatima',
+    'Vikram',
+    'Pooja',
+    'Ganesh',
+    'Lakshmi',
+    'Arjun',
+    'Neha',
+    'Rajesh',
+    'Meena',
+    'Sanjay',
+    'Rekha',
+    'Deepak'
+  ]
+  const LAST = [
+    'Patil',
+    'Sharma',
+    'Khan',
+    'Yadav',
+    'Gupta',
+    'Jadhav',
+    'Singh',
+    'Verma',
+    'Shaikh',
+    'Pawar',
+    'Joshi',
+    'Reddy',
+    'Nair',
+    'Chavan',
+    'Mishra'
+  ]
+  const TYPES = [
+    ['Bike', 1200, 4000],
+    ['Car', 6000, 15000],
+    ['Tractor', 9000, 20000],
+    ['Auto rickshaw', 3000, 6000],
+    ['Tempo', 7000, 14000]
+  ]
+  const L = 'ABCDEFGHJKLMNPRSTUVWXYZ'
+  // Where each customer stands today: what the office will see and what goes out.
+  const states = [
+    (k) => [addMonths(addDays(today, 3), -k), k], // due in 3 days: reminder before
+    (k) => [addMonths(today, -k), k], // due today
+    (k) => [addMonths(addDays(today, -3), -k), k], // 3 days late: overdue SMS
+    (k) => [addMonths(addDays(today, -7), -k), k], // 7 days late: overdue SMS
+    (k) => [addMonths(addDays(today, 15), -k), k], // paid up: nothing today
+    (k) => [addMonths(addDays(today, 10), -k), k] // next EMI in 10 days: nothing today
+  ]
+  const person = (i, mobile, no) => {
+    const [type, lo, hi] = TYPES[rnd(TYPES.length)]
+    const emi = Math.round((lo + rnd(hi - lo)) / 100) * 100
+    const months = [12, 18, 24, 36][rnd(4)]
+    const k = rnd(Math.min(9, months - 2))
+    const [first, paid] = states[i % states.length](k)
+    return {
+      no,
+      name: `${FIRST[rnd(FIRST.length)]} ${LAST[rnd(LAST.length)]}`,
+      mobile,
+      vehicle: `MH${10 + rnd(40)}${L[rnd(L.length)]}${L[rnd(L.length)]}${1000 + rnd(9000)}`,
+      type,
+      emi,
+      months,
+      first,
+      paid,
+      loan: emi * months - rnd(5) * 1000
+    }
+  }
+  const count = Number(opt('--rows') ?? 60)
+  const fake = (i) => `90000${String(100000 + i).slice(1)}`
+  const big = Array.from({ length: count }, (_, i) =>
+    person(i, given[i] ?? fake(i + 1), `SGF-${tag}-${String(i + 1).padStart(3, '0')}`)
+  )
+  write(
+    'A-big-register.xlsx',
+    title,
+    headA,
+    big.map((p, i) => rowA(p, i)),
+    [7]
+  )
+  const more = Array.from({ length: 15 }, (_, i) =>
+    person(
+      i + 1,
+      i === 0 && given[0] ? given[0] : fake(500 + i),
+      `SGF-${tag}-N${String(i + 1).padStart(2, '0')}`
+    )
+  )
+  // The first new loan is for the first customer again, as a second loan.
+  if (given[0]) more[0].name = big[0].name
+  write(
+    'B-big-new-format.xlsx',
+    null,
+    [
+      'Khata No.',
+      'Naam',
+      'Mob',
+      'Vahan Sankhya',
+      'Prakar',
+      'Masik Kisht',
+      'Avadhi',
+      'Kisht Shuru',
+      'Jama Kishte',
+      'Tippani'
+    ],
+    more.map((p) => [
+      p.no,
+      p.name,
+      p.mobile,
+      p.vehicle,
+      p.type,
+      p.emi,
+      p.months,
+      serial(p.first),
+      p.paid,
+      ''
+    ]),
+    [7]
+  )
+  console.log(`Big demo sheets for ${today} (${count} + 15 rows) written to ${out}`)
+  process.exit(0)
+}
 if (args.includes('--video')) {
   write(
     'A-three-customers.xlsx',

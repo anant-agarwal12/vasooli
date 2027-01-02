@@ -1,6 +1,6 @@
 // Rehearsal of the demo video, in Simulate mode on a throwaway data folder, with a fake Gemini
 // server on this PC. Nothing is sent anywhere. Uses `make-demo.mjs --video` with fake numbers.
-// Run after a build: node scripts/check-video.mjs
+// Run after a build: node scripts/check-video.mjs [--big]
 import { chromium } from '@playwright/test'
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
@@ -11,7 +11,16 @@ import { DatabaseSync } from 'node:sqlite'
 import electronPath from 'electron'
 
 const sheets = mkdtempSync(join(tmpdir(), 'vasooli-video-'))
-execFileSync(process.execPath, ['scripts/make-demo.mjs', '--video', '--out', sheets])
+const big = process.argv.includes('--big')
+execFileSync(process.execPath, [
+  'scripts/make-demo.mjs',
+  big ? '--big' : '--video',
+  '--out',
+  sheets
+])
+const [fileA, fileB] = big
+  ? ['A-big-register.xlsx', 'B-big-new-format.xlsx']
+  : ['A-three-customers.xlsx', 'B-new-format.xlsx']
 
 // The fake Gemini: matches by heading, like a good answer would, and keeps what it was sent.
 const FIELD = {
@@ -123,10 +132,12 @@ const settle = async (n) => {
   return messages()
 }
 
-await importWithAi('A-three-customers.xlsx')
-console.log('sheet A, AI calls =', calls.length, '| messages:', await settle(3))
-await importWithAi('B-new-format.xlsx')
-console.log('sheet B, AI calls =', calls.length, '| messages:', await settle(4))
+await importWithAi(fileA)
+const a = await settle(3)
+console.log('sheet A, AI calls =', calls.length, '| messages:', big ? a.length : a)
+await importWithAi(fileB)
+const b = await settle(a.length + 1)
+console.log('sheet B, AI calls =', calls.length, '| messages:', big ? b.length : b.slice(a.length))
 await browser.close()
 app.kill()
 ai.close()

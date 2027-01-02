@@ -12,9 +12,11 @@ import {
 } from '../../src/main/services/import'
 import { aiMatch, geminiMatch } from '../../src/main/services/aiMatch'
 import { maskValue, readAnswer, userPrompt } from '../../src/core/aiMatch'
+import { DEFAULT_TEMPLATES_HI, languageOf, render, variablesFor } from '../../src/core/templates'
 import { missingRequired, type Mapping } from '../../src/core/columns'
 import { saveCompany } from '../../src/main/db/company'
-import { replan, runTick } from '../../src/main/services/scheduler'
+import { replan, runTick, sendNow } from '../../src/main/services/scheduler'
+import { setSetting } from '../../src/main/db/settings'
 import { simulateSender } from '../../src/main/senders/simulate'
 
 // Fixtures from `node scripts/make-demo.mjs --fixtures`, dated for this day.
@@ -226,6 +228,68 @@ describe('AI column matching', () => {
         JSON.stringify({ promptFeedback: { blockReason: 'OTHER' } })
       )) as unknown as typeof fetch
     await expect(run(blocked)).rejects.toThrow(/yourself/)
+  })
+
+  it('Hindi wording is filled in with Hindi labels', () => {
+    const body = DEFAULT_TEMPLATES_HI.overdue
+    expect(languageOf(body)).toBe('hi')
+    expect(languageOf('Dear {customer_name}')).toBe('en')
+    const text = render(
+      body,
+      variablesFor(
+        'overdue',
+        {
+          customerName: 'Asha',
+          vehicleNo: 'MH12AB1001',
+          assetType: 'Car',
+          dueDate: '2027-02-01',
+          amountPaise: 750000
+        },
+        {
+          name: 'Demo Finance',
+          phone: '98765 00000',
+          grievanceName: 'R Rao',
+          grievancePhone: '',
+          grievanceEmail: '',
+          grievanceAddress: ''
+        },
+        'hi'
+      )
+    )
+    expect(text).toContain('प्रिय Asha')
+    expect(text).toContain('शिकायत अधिकारी: R Rao')
+    expect(text).not.toMatch(/\{[a-z_]+\}/)
+  })
+
+  it('Send now: Simulate goes at any hour, real messages only between 8 am and 7 pm', async () => {
+    const db = openDb(':memory:')
+    saveCompany(db, {
+      name: 'Demo Finance',
+      phone: '98765 00000',
+      address: '',
+      grievanceName: '',
+      grievancePhone: '',
+      grievanceEmail: '',
+      grievanceAddress: ''
+    })
+    let now = new Date('2027-02-01T21:30:00+05:30') // after 7 pm
+    const deps = {
+      db,
+      now: () => now,
+      getSender: (mode: string, ch: 'whatsapp' | 'sms') =>
+        mode === 'simulate' ? simulateSender(ch) : null
+    }
+    const a = load('1-first-layout.xlsx')
+    confirmImport(db, a, readAnswer(ANSWER_A, a.headers, a.rows).mapping, TODAY)
+    await runTick(deps) // after 7 pm the timer sends nothing
+    expect(db.prepare('SELECT count(*) AS n FROM messages').get()).toEqual({ n: 0 })
+    expect(await sendNow(deps)).toBe(3)
+    expect(await sendNow(deps)).toBe(0) // nothing twice
+    setSetting(db, 'mode', 'test')
+    await expect(sendNow(deps)).rejects.toThrow(/8 am and 7 pm/)
+    now = new Date('2027-02-01T09:00:00+05:30') // before the 10:00 send time
+    setSetting(db, 'sending_paused', 'Paused by staff.')
+    await expect(sendNow(deps)).rejects.toThrow(/paused/)
   })
 
   it('an imported demo sheet brings up its reminders that same afternoon (Simulate)', async () => {

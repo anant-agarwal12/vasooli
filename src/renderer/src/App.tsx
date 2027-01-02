@@ -4,6 +4,7 @@ import { useLoad } from './util'
 import { Customers } from './pages/Customers'
 import { CustomerPage } from './pages/CustomerPage'
 import { CompanyDetails, Settings, type Part } from './pages/Settings'
+import { SendNow } from './pages/Messages'
 import { Icon, type IconName } from './ui'
 import { Import } from './pages/Import'
 import { ThisMonth } from './pages/ThisMonth'
@@ -87,7 +88,7 @@ function StatusLine(props: {
         {info.lastRunAt
           ? `Today's run started at ${clock(info.lastRunAt)}.`
           : "Today's run has not started yet."}{' '}
-        {sent} sent today{c.queued ? `, ${c.queued} waiting` : ''}.
+        {sent} sent today{c.queued ? `, ${c.queued} waiting` : ''}. <SendNow compact />
       </p>
     </>
   )

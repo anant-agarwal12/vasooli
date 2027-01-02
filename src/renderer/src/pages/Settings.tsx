@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
-import { ErrorText, Field, Flash } from '../ui'
+import { ErrorText, Field, Flash, SettingCard, SettingRow } from '../ui'
 import { confirmDialog, useFlash } from '../feedback'
 import { day, useForm, useLoad } from '../util'
 import type { AssetType } from '../../../shared/schemas'
@@ -34,43 +34,36 @@ export function CompanyDetails(): React.JSX.Element {
       .catch((err: Error) => setError(err.message))
   }
 
+  const text = (label: string, key: keyof typeof v, hint?: string): React.JSX.Element => (
+    <SettingRow label={label} hint={hint}>
+      {(id) => <input id={id} className="wide" value={v[key]} onChange={bind(key)} />}
+    </SettingRow>
+  )
   return (
-    <form className="card form" onSubmit={save}>
-      <h2>Company</h2>
-      <div className="grid">
-        <Field label="Company name">
-          <input value={v.name} onChange={bind('name')} />
-        </Field>
-        <Field label="Phone shown in messages">
-          <input value={v.phone} onChange={bind('phone')} />
-        </Field>
-        <Field label="Address">
-          <input value={v.address} onChange={bind('address')} />
-        </Field>
-      </div>
-      <h2>Grievance officer</h2>
-      <p className="muted">Added to overdue messages. Leave empty if the company is not an NBFC.</p>
-      <div className="grid">
-        <Field label="Name">
-          <input value={v.grievanceName} onChange={bind('grievanceName')} />
-        </Field>
-        <Field label="Phone">
-          <input value={v.grievancePhone} onChange={bind('grievancePhone')} />
-        </Field>
-        <Field label="Email">
-          <input value={v.grievanceEmail} onChange={bind('grievanceEmail')} />
-        </Field>
-        <Field label="Address">
-          <input value={v.grievanceAddress} onChange={bind('grievanceAddress')} />
-        </Field>
-      </div>
-      <ErrorText text={error} />
-      <div className="actions">
-        <button className="primary" type="submit">
-          Save
-        </button>
-        <Flash text={saved} />
-      </div>
+    <form className="setform" onSubmit={save}>
+      <SettingCard title="Company" lead="Shown to customers at the end of every message.">
+        {text('Company name', 'name')}
+        {text('Phone shown in messages', 'phone', 'Customers call this number about their EMI.')}
+        {text('Address', 'address')}
+      </SettingCard>
+      <SettingCard
+        title="Grievance officer"
+        lead="Added to overdue messages, as RBI asks of NBFCs. Leave empty if the company is not an NBFC."
+        foot={
+          <>
+            <button className="primary" type="submit">
+              Save
+            </button>
+            <Flash text={saved} />
+            <ErrorText text={error} />
+          </>
+        }
+      >
+        {text('Name', 'grievanceName')}
+        {text('Phone', 'grievancePhone')}
+        {text('Email', 'grievanceEmail')}
+        {text('Address', 'grievanceAddress')}
+      </SettingCard>
     </form>
   )
 }
@@ -93,13 +86,17 @@ function AssetTypes(): React.JSX.Element {
   }
 
   return (
-    <section className="card">
-      <h2>Asset types</h2>
-      <table>
+    <SettingCard
+      title="Asset types"
+      lead="What your customers finance. Types with a vehicle number ask for it on every agreement."
+    >
+      <table className="settable">
         <tbody>
           {shown.map((t, i) => (
             <tr key={t.name}>
-              <td>{t.name}</td>
+              <td>
+                <strong>{t.name}</strong>
+              </td>
               <td>
                 <label className="check">
                   <input
@@ -112,7 +109,7 @@ function AssetTypes(): React.JSX.Element {
                   Has a vehicle number
                 </label>
               </td>
-              <td>
+              <td className="end">
                 <button className="link" onClick={() => save(shown.filter((_, j) => j !== i))}>
                   Remove
                 </button>
@@ -122,7 +119,7 @@ function AssetTypes(): React.JSX.Element {
         </tbody>
       </table>
       <form
-        className="bar"
+        className="addrow"
         onSubmit={(e) => {
           e.preventDefault()
           if (name.trim() && !shown.some((t) => t.name === name.trim())) {
@@ -131,15 +128,13 @@ function AssetTypes(): React.JSX.Element {
           }
         }}
       >
-        <input
-          placeholder="New asset type"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+        <Field label="New asset type">
+          <input placeholder="Like Tempo" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
         <button type="submit">Add</button>
       </form>
       <ErrorText text={error} />
-    </section>
+    </SettingCard>
   )
 }
 
@@ -148,17 +143,24 @@ function Backups(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const fail = (e: Error): void => setError(e.message)
   return (
-    <section className="card">
-      <h2>Backup</h2>
-      <p className="muted">A copy is made every day. The last 14 are kept on this PC.</p>
+    <SettingCard
+      title="Backup"
+      lead="A copy of all data is made every day. The last 14 are kept on this PC."
+      foot={
+        <>
+          <button onClick={() => call('backup.now').catch(fail)}>Make a backup now</button>
+          <ErrorText text={error} />
+        </>
+      }
+    >
       {list && list.length > 0 && (
-        <table>
+        <table className="settable">
           <tbody>
             {list.slice(0, 20).map((b) => (
               <tr key={b.name}>
                 <td>{b.name}</td>
-                <td className="muted">{Math.ceil(b.size / 1024)} KB</td>
-                <td>
+                <td className="muted amt">{Math.ceil(b.size / 1024)} KB</td>
+                <td className="end">
                   <button
                     className="link"
                     onClick={() =>
@@ -180,11 +182,7 @@ function Backups(): React.JSX.Element {
           </tbody>
         </table>
       )}
-      <div className="actions">
-        <button onClick={() => call('backup.now').catch(fail)}>Make a backup now</button>
-      </div>
-      <ErrorText text={error} />
-    </section>
+    </SettingCard>
   )
 }
 
@@ -193,68 +191,74 @@ function ExcelLayouts(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   if (!data) return <section className="card">Loading…</section>
   return (
-    <section className="card">
-      <h2>Excel layouts</h2>
-      <p className="muted">
-        The first time you import a sheet with a new layout, the AI matches its columns once. After
-        you import it, the layout is saved here and the same layout is matched without the AI. If
-        your sheet changes, it is a new layout and the AI matches it again.
-      </p>
-      <div className="grid">
-        <KeyBox name="gemini" label="AI key (Gemini API key)" saved={data.gemini} />
-        <KeyBox name="anthropic" label="Or a Claude API key" saved={data.claude} />
-      </div>
-      <p className="muted small">
-        Get a free Gemini key in Google AI Studio (aistudio.google.com), under Get API key. If both
-        keys are saved, Gemini is used. Only the column headings and the shape of a few values are
-        sent, never names, mobiles or amounts.
-      </p>
-      <h3>Saved layouts</h3>
-      {data.layouts.length === 0 ? (
-        <p className="muted">None yet. Import a sheet to save its layout.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Columns</th>
-              <th className="num">Fields used</th>
-              <th>Saved on</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.layouts.map((l) => (
-              <tr key={l.id}>
-                <td className="body">{l.columns.join(', ')}</td>
-                <td className="amt">{l.fields}</td>
-                <td>{day(l.updatedAt)}</td>
-                <td>
-                  <button
-                    className="link"
-                    onClick={() =>
-                      void confirmDialog({
-                        title: 'Forget this layout?',
-                        text: 'Customers already imported stay. The next sheet like this is matched afresh.',
-                        confirm: 'Forget',
-                        danger: true
-                      }).then((ok) => {
-                        if (ok)
-                          call('layouts.forget', { id: l.id })
-                            .then(reload)
-                            .catch((e: Error) => setError(e.message))
-                      })
-                    }
-                  >
-                    Forget
-                  </button>
-                </td>
+    <>
+      <SettingCard
+        title="AI column matching"
+        lead="The first time a sheet with a new layout is imported, the AI matches its columns once. Only the column headings and the shape of a few values are sent, never names, mobiles or amounts."
+      >
+        <KeyBox
+          name="gemini"
+          label="AI key (Gemini API key)"
+          saved={data.gemini}
+          hint="Free from Google AI Studio (aistudio.google.com), under Get API key."
+        />
+        <KeyBox
+          name="anthropic"
+          label="Or a Claude API key"
+          saved={data.claude}
+          hint="From the Claude Console (platform.claude.com). If both keys are saved, Gemini is used."
+        />
+      </SettingCard>
+      <SettingCard
+        title="Saved layouts"
+        lead="After an import, its layout is saved here. A sheet with the same columns is then matched without the AI."
+      >
+        {data.layouts.length === 0 ? (
+          <p className="muted">None yet. Import a sheet to save its layout.</p>
+        ) : (
+          <table className="settable">
+            <thead>
+              <tr>
+                <th>Columns</th>
+                <th className="num">Fields used</th>
+                <th>Saved on</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <ErrorText text={error} />
-    </section>
+            </thead>
+            <tbody>
+              {data.layouts.map((l) => (
+                <tr key={l.id}>
+                  <td className="body">{l.columns.join(', ')}</td>
+                  <td className="amt">{l.fields}</td>
+                  <td>{day(l.updatedAt)}</td>
+                  <td>
+                    <button
+                      className="link"
+                      onClick={() =>
+                        void confirmDialog({
+                          title: 'Forget this layout?',
+                          text: 'Customers already imported stay. The next sheet like this is matched afresh.',
+                          confirm: 'Forget',
+                          danger: true
+                        }).then((ok) => {
+                          if (ok)
+                            call('layouts.forget', { id: l.id })
+                              .then(reload)
+                              .catch((e: Error) => setError(e.message))
+                        })
+                      }
+                    >
+                      Forget
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <ErrorText text={error} />
+      </SettingCard>
+    </>
   )
 }
 
@@ -267,26 +271,37 @@ const PARTS = {
   Backup: Backups
 }
 export type Part = keyof typeof PARTS
+const ABOUT: Record<Part, string> = {
+  Sending: 'Mode, services, test phones',
+  Reminders: 'When, how, and the wording',
+  Company: 'Your name and phone',
+  'Asset types': 'What you finance',
+  'Excel layouts': 'AI matching of columns',
+  Backup: 'Daily copies of your data'
+}
 
 export function Settings(props: { part: Part; setPart: (p: Part) => void }): React.JSX.Element {
   const { part, setPart } = props
   const Shown = PARTS[part]
   return (
-    <>
-      <div className="tabs sub" role="tablist">
+    <div className="settings">
+      <nav className="setnav" role="tablist" aria-orientation="vertical" aria-label="Settings">
         {(Object.keys(PARTS) as Part[]).map((p) => (
           <button
             key={p}
             role="tab"
             aria-selected={p === part}
-            className={p === part ? 'tab on' : 'tab'}
+            className={p === part ? 'on' : ''}
             onClick={() => setPart(p)}
           >
-            {p}
+            <strong>{p}</strong>
+            <span>{ABOUT[p]}</span>
           </button>
         ))}
+      </nav>
+      <div className="setbody" role="tabpanel" aria-label={part}>
+        <Shown />
       </div>
-      <Shown />
-    </>
+    </div>
   )
 }

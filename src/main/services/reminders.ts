@@ -15,7 +15,7 @@ import {
   type PlannedReminder,
   type ReminderSettings
 } from '../../core/reminders'
-import { render, variablesFor, type CompanyForMessages } from '../../core/templates'
+import { languageOf, render, variablesFor, type CompanyForMessages } from '../../core/templates'
 import type { PreviewDay } from '../../shared/types'
 
 export type BuiltMessage = { body: string; variables: Record<string, string> }
@@ -37,7 +37,8 @@ export function buildMessage(
       dueDate: p.dueDate,
       amountPaise: p.amountPaise
     },
-    company
+    company,
+    languageOf(t.body)
   )
   return { body: render(t.body, variables), variables }
 }

@@ -12,6 +12,25 @@ export const DEFAULT_TEMPLATES: Record<ReminderKind, string> = {
     'Dear {customer_name}, Rs {overdue_amount} for {asset} has not been received as per our records. Please pay or call us on {company_phone}. {company_name} {grievance_contact}'
 }
 
+export type MessageLanguage = 'en' | 'hi'
+
+// The same three messages in Hindi. Chosen in Settings, Reminders; the provider approves each one.
+export const DEFAULT_TEMPLATES_HI: Record<ReminderKind, string> = {
+  upcoming:
+    'प्रिय {customer_name}, {asset} की EMI ₹{emi_amount} की तारीख {due_date} है। भुगतान कर दिया हो तो कृपया इस संदेश को अनदेखा करें। {company_name} {company_phone}',
+  due_today:
+    'प्रिय {customer_name}, {asset} की EMI ₹{emi_amount} आज, {due_date} को देय है। भुगतान कर दिया हो तो कृपया इस संदेश को अनदेखा करें। {company_name} {company_phone}',
+  overdue:
+    'प्रिय {customer_name}, हमारे रिकॉर्ड के अनुसार {asset} के ₹{overdue_amount} अभी तक प्राप्त नहीं हुए हैं। कृपया भुगतान करें या {company_phone} पर कॉल करें। {company_name} {grievance_contact}'
+}
+
+export const defaultTemplates = (lang: MessageLanguage): Record<ReminderKind, string> =>
+  lang === 'hi' ? DEFAULT_TEMPLATES_HI : DEFAULT_TEMPLATES
+
+/** Wording with Hindi letters in it is Hindi, so the filled-in parts match it. */
+export const languageOf = (body: string): MessageLanguage =>
+  /[\u0900-\u097F]/.test(body) ? 'hi' : 'en'
+
 /** WhatsApp bans debt collection, so overdue reminders never go there (REQUIREMENTS section 9). */
 export function allowedOn(kind: ReminderKind | 'test', channel: Channel): boolean {
   return !(kind === 'overdue' && channel === 'whatsapp')
@@ -40,17 +59,19 @@ export type MessageFacts = {
   amountPaise: number
 }
 
-export function grievanceContact(c: CompanyForMessages): string {
+export function grievanceContact(c: CompanyForMessages, lang: MessageLanguage = 'en'): string {
   const parts = [c.grievanceName, c.grievancePhone, c.grievanceEmail, c.grievanceAddress].filter(
     (p) => p.trim()
   )
-  return parts.length ? `Grievance officer: ${parts.join(', ')}` : ''
+  const label = lang === 'hi' ? 'शिकायत अधिकारी' : 'Grievance officer'
+  return parts.length ? `${label}: ${parts.join(', ')}` : ''
 }
 
 export function variablesFor(
   kind: ReminderKind,
   f: MessageFacts,
-  c: CompanyForMessages
+  c: CompanyForMessages,
+  lang: MessageLanguage = 'en'
 ): Record<string, string> {
   const amount = formatRupees(f.amountPaise)
   return {
@@ -61,7 +82,7 @@ export function variablesFor(
     due_date: formatDate(f.dueDate),
     company_name: c.name,
     company_phone: c.phone,
-    grievance_contact: grievanceContact(c)
+    grievance_contact: grievanceContact(c, lang)
   }
 }
 

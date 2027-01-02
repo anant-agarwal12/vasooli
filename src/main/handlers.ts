@@ -1,4 +1,4 @@
-import type { Db } from './db/connection'
+import { tx, type Db } from './db/connection'
 import { getSetting, getAssetTypes, saveAssetTypes } from './db/settings'
 import { getCompany, saveCompany } from './db/company'
 import {
@@ -33,7 +33,7 @@ import {
   saveTemplateBody
 } from './db/reminders'
 import { variableNames } from '../core/templates'
-import { getMode, pausedReason, waiting, type SchedulerDeps } from './services/scheduler'
+import { getMode, pausedReason, sendNow, waiting, type SchedulerDeps } from './services/scheduler'
 import {
   customerMessages,
   exportName,
@@ -42,7 +42,7 @@ import {
   monthSheet
 } from './services/messages'
 import { getSendingSetup, saveSendingSetup } from './db/sendingSetup'
-import { render, variablesFor } from '../core/templates'
+import { defaultTemplates, languageOf, render, variablesFor } from '../core/templates'
 import { setSetting, audit } from './db/settings'
 import { indiaMinutes } from '../core/dates'
 import type { SheetInfo, TestNumber } from '../shared/types'
@@ -252,6 +252,7 @@ export function makeHandlers(ctx: Context): Handlers {
 
     'reminders.get': () => ({
       settings: getReminderSettings(db),
+      language: getSetting(db, 'message_language') === 'hi' ? ('hi' as const) : ('en' as const),
       templates: getTemplates(db).map(({ kind, channel, body, providerTemplateId }) => ({
         kind,
         channel,
@@ -322,6 +323,12 @@ export function makeHandlers(ctx: Context): Handlers {
       if (r.changes !== 1) throw new Error('Only messages that need checking can be marked as sent')
       audit(db, 'mark_sent', String(id))
       ctx.changed()
+    },
+    'sending.now': async () => {
+      const sent = await sendNow(ctx.scheduler)
+      audit(db, 'send_now', `${sent} message(s)`)
+      ctx.changed()
+      return { sent, mode: getMode(db) }
     },
     'sending.pause': ({ paused }) => {
       setSetting(db, 'sending_paused', paused ? 'Paused by staff.' : '')
@@ -394,7 +401,8 @@ export function makeHandlers(ctx: Context): Handlers {
           dueDate: today(),
           amountPaise: 100
         },
-        getCompany(db)
+        getCompany(db),
+        languageOf(template.body)
       )
       db.prepare(
         `INSERT INTO messages (agreement_id, kind, channel, recipient_name, mobile, body, variables, status, for_date)
@@ -417,6 +425,19 @@ export function makeHandlers(ctx: Context): Handlers {
       const unknown = variableNames(body).filter((v) => !KNOWN_VARIABLES.has(v))
       if (unknown.length) throw new Error(`Unknown word in braces: {${unknown[0]}}`)
       saveTemplateBody(db, kind, channel, body, variableNames(body).join(','), providerTemplateId)
+      ctx.changed()
+    },
+    'templates.setLanguage': ({ language }) => {
+      // The approved template IDs belong to the old wording, so they are cleared with it.
+      const words = defaultTemplates(language)
+      tx(db, () => {
+        for (const t of getTemplates(db)) {
+          const body = words[t.kind]
+          saveTemplateBody(db, t.kind, t.channel, body, variableNames(body).join(','), '')
+        }
+        setSetting(db, 'message_language', language)
+      })
+      audit(db, 'message_language', language)
       ctx.changed()
     }
   }

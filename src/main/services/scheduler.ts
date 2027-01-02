@@ -174,12 +174,15 @@ const SELECT_ROW = `SELECT id, agreement_id AS agreementId, kind, channel, mobil
 function blocked(
   deps: SchedulerDeps,
   m: Row,
-  mode: SendMode
+  mode: SendMode,
+  anyTime = false
 ): { why: string; freeMarks: boolean } | null {
   const { db } = deps
   const now = deps.now()
   const mins = indiaMinutes(now)
-  if (mins < WINDOW_START || mins >= WINDOW_END)
+  // Simulate sends nothing, so Send now may run it after hours. Real messages never (M1).
+  const simulatedNow = anyTime && mode === 'simulate'
+  if (!simulatedNow && (mins < WINDOW_START || mins >= WINDOW_END))
     return { why: 'Outside 8 am to 7 pm', freeMarks: true }
   if (m.forDate !== indiaDate(now)) return { why: 'Not sent on its day', freeMarks: true }
   if (!allowedOn(m.kind, m.channel))
@@ -260,7 +263,11 @@ function mustWait(deps: SchedulerDeps, m: Row, sender: Sender | null): string | 
 }
 
 /** Sends queued messages one at a time. Every safety check runs again just before each send. */
-export async function processQueue(deps: SchedulerDeps, onlyTests = false): Promise<void> {
+export async function processQueue(
+  deps: SchedulerDeps,
+  onlyTests = false,
+  anyTime = false
+): Promise<void> {
   const { db } = deps
   const held = new Set<number>()
   for (;;) {
@@ -274,7 +281,7 @@ export async function processQueue(deps: SchedulerDeps, onlyTests = false): Prom
       .get(JSON.stringify([...held]), onlyTests ? 1 : 0) as Row | undefined
     if (!m) return
 
-    const stop = blocked(deps, m, mode)
+    const stop = blocked(deps, m, mode, anyTime)
     if (stop) {
       cancelQueued(db, m.id, stop.why, stop.freeMarks)
       continue
@@ -491,6 +498,41 @@ export async function runTick(deps: SchedulerDeps): Promise<void> {
     setSetting(db, 'last_run_at', now.toISOString())
   }
   await processQueue(deps)
+}
+
+/**
+ * Staff pressed Send now: plan today's reminders and send them without waiting for the set
+ * time. Real messages still go only between 8 am and 7 pm; Simulate may run at any hour.
+ * Every check before a send still runs. Returns how many went (or were simulated).
+ */
+export async function sendNow(deps: SchedulerDeps): Promise<number> {
+  const { db } = deps
+  const now = deps.now()
+  const today = indiaDate(now)
+  const mins = indiaMinutes(now)
+  const mode = getMode(db)
+  const open = mins >= WINDOW_START && mins < WINDOW_END
+  if (!open && mode !== 'simulate') {
+    throw new Error(
+      'Real messages go only between 8 am and 7 pm India time. In Simulate mode you can try it now.'
+    )
+  }
+  const paused = pausedReason(db)
+  if (paused) throw new Error(`Sending is paused: ${paused}`)
+  planToday(deps)
+  setSetting(db, 'last_run_date', today)
+  setSetting(db, 'last_run_at', now.toISOString())
+  const done = (): number =>
+    (
+      db
+        .prepare(
+          `SELECT count(*) AS n FROM messages WHERE for_date = ? AND status NOT IN ('queued', 'cancelled')`
+        )
+        .get(today) as { n: number }
+    ).n
+  const before = done()
+  await processQueue(deps, false, !open)
+  return done() - before
 }
 
 export type Waiting = { notSetUp: number; noTemplate: number; overLimit: number }

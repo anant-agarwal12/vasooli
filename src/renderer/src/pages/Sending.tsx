@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { call } from '../api'
-import { ErrorText, Field } from '../ui'
+import { ErrorText, Field, SettingCard, SettingRow } from '../ui'
 import { phone, useLoad } from '../util'
 import type { SendMode } from '../../../shared/api'
 import { SendingSetup } from './SendingSetup'
@@ -35,13 +35,16 @@ function Mode(): React.JSX.Element | null {
       .catch((e: Error) => setError(e.message))
   }
   return (
-    <section className="card">
-      <h2>Sending mode</h2>
-      <div className="rows">
+    <SettingCard
+      title="Sending mode"
+      lead="Start in Simulate. Move to Live only when the wording is approved and the test numbers work."
+    >
+      <div className="modes" role="radiogroup" aria-label="Sending mode">
         {MODES.map((m) => (
-          <label key={m.mode} className="check">
+          <label key={m.mode} className={info.mode === m.mode ? 'modecard on' : 'modecard'}>
             <input
               type="radio"
+              name="send-mode"
               checked={info.mode === m.mode}
               onChange={() =>
                 m.mode === 'live'
@@ -49,7 +52,10 @@ function Mode(): React.JSX.Element | null {
                   : set(m.mode)
               }
             />
-            <strong>{m.title}</strong> <span className="muted">{m.text}</span>
+            <span>
+              <strong>{m.title}</strong>
+              <span className="muted">{m.text}</span>
+            </span>
           </label>
         ))}
       </div>
@@ -81,12 +87,22 @@ function Mode(): React.JSX.Element | null {
         </form>
       )}
       <ErrorText text={error} />
-      <div className="actions">
-        <button onClick={() => call('sending.pause', { paused: !info.paused })}>
+      <SettingRow
+        label={info.paused ? 'Sending is paused' : 'Pause sending'}
+        hint={
+          info.paused
+            ? 'Nothing goes out until you resume. Reminders wait in the queue.'
+            : 'Stops every message at once, in every mode, until you resume.'
+        }
+      >
+        <button
+          className={info.paused ? 'primary' : ''}
+          onClick={() => call('sending.pause', { paused: !info.paused })}
+        >
           {info.paused ? 'Resume sending' : 'Pause all sending'}
         </button>
-      </div>
-    </section>
+      </SettingRow>
+    </SettingCard>
   )
 }
 
@@ -105,19 +121,20 @@ function TestNumbers(): React.JSX.Element {
       .catch((e: Error) => setError(e.message))
   }
   return (
-    <section className="card">
-      <h2>Test numbers</h2>
-      <p className="muted">
-        Phones whose owners agreed to get test messages. In Test mode, nobody else gets anything.
-      </p>
+    <SettingCard
+      title="Test numbers"
+      lead="Phones whose owners agreed to get test messages. In Test numbers mode, nobody else gets anything."
+    >
       {list && list.length > 0 && (
-        <table>
+        <table className="settable">
           <tbody>
             {list.map((t) => (
               <tr key={t.id}>
-                <td>{t.name}</td>
-                <td>{phone(t.mobile)}</td>
-                <td className="actions tight">
+                <td>
+                  <strong>{t.name}</strong>
+                </td>
+                <td className="amt">{phone(t.mobile)}</td>
+                <td className="actions tight end">
                   <button onClick={() => test('whatsapp', t.id)}>Test WhatsApp</button>
                   <button onClick={() => test('sms', t.id)}>Test SMS</button>
                   <button className="link" onClick={() => call('testNumbers.remove', { id: t.id })}>
@@ -130,7 +147,7 @@ function TestNumbers(): React.JSX.Element {
         </table>
       )}
       <form
-        className="grid"
+        className="addrow"
         onSubmit={(e) => {
           e.preventDefault()
           call('testNumbers.add', { name, mobile })
@@ -148,13 +165,11 @@ function TestNumbers(): React.JSX.Element {
         <Field label="Mobile">
           <input value={mobile} onChange={(e) => setMobile(e.target.value)} />
         </Field>
-        <div className="field end">
-          <button type="submit">Add test number</button>
-        </div>
+        <button type="submit">Add test number</button>
       </form>
-      {sent && <p className="muted">{sent}</p>}
+      {sent && <p className="muted small">{sent}</p>}
       <ErrorText text={error} />
-    </section>
+    </SettingCard>
   )
 }
 

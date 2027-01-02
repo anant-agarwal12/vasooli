@@ -85,6 +85,7 @@ export const inputs = {
   'reminders.save': reminderSettingsSchema,
   'reminders.preview': reminderSettingsSchema,
   'templates.save': templateSchema,
+  'templates.setLanguage': z.object({ language: z.enum(['en', 'hi']) }),
   'messages.list': z.object({
     date: z.string().max(10),
     status: z.string().max(20),
@@ -93,6 +94,7 @@ export const inputs = {
   'messages.retry': id,
   'messages.markSent': id,
   'sending.pause': z.object({ paused: z.boolean() }),
+  'sending.now': z.void(),
   'mode.liveCount': z.void(),
   'mode.set': z.object({ mode: z.enum(['simulate', 'test', 'live']), confirm: z.string().max(20) }),
   'messages.export': z.object({
@@ -168,16 +170,19 @@ export type ApiOutputs = {
   'payments.undo': void
   'reminders.get': {
     settings: ReminderSettingsData
+    language: 'en' | 'hi'
     templates: TemplateView[]
     activeCustomers: number
   }
   'reminders.save': void
   'reminders.preview': PreviewDay[]
   'templates.save': void
+  'templates.setLanguage': void
   'messages.list': MessageRow[]
   'messages.retry': void
   'messages.markSent': void
   'sending.pause': void
+  'sending.now': { sent: number; mode: SendMode }
   'mode.liveCount': { people: number }
   'mode.set': void
   'messages.export': boolean
