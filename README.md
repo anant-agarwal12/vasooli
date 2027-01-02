@@ -42,7 +42,7 @@ All names and numbers in these screenshots are made up.
 
 ### Any Excel layout, matched once by AI
 
-A new layout is matched by Claude once; after import it is saved, and the same layout is matched next time with no AI call. Only headings and masked value shapes are sent.
+A new layout is matched by the AI (Gemini, or Claude) once; after import it is saved, and the same layout is matched next time with no AI call. Only headings and masked value shapes are sent.
 
 ![Columns matched by AI](docs/screenshots/import-ai-match.png)
 ![Saved Excel layouts](docs/screenshots/settings-excel-layouts.png)
@@ -64,10 +64,11 @@ npm test
 npm run typecheck
 npm run lint
 node scripts/check-web.mjs   # after npm run build: drives the app in Edge
-node scripts/check-ai.mjs    # AI layout matching end to end, against a fake Claude server
+node scripts/check-ai.mjs    # AI layout matching end to end, against a fake Gemini server
+node scripts/check-video.mjs # the demo-video flow, in Simulate mode
 ```
 
-Demo sheets for the AI matching: `node scripts/make-demo.mjs [your mobiles]` writes three layouts to `Documents/Vasooli demo`. The AI key goes in **Settings, Excel layouts** (a Claude API key from the Claude Console, platform.claude.com).
+Demo sheets for the AI matching: `node scripts/make-demo.mjs [your mobiles]` writes three layouts to `Documents/Vasooli demo`. The AI key goes in **Settings, Excel layouts** (a free Gemini key from Google AI Studio, aistudio.google.com, or a Claude API key).
 
 ## Docs
 

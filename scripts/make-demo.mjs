@@ -8,6 +8,9 @@
 // With your own mobiles (they stay on this PC, outside the repository):
 //   node scripts/make-demo.mjs 98xxxxxxxx 97xxxxxxxx 96xxxxxxxx 95xxxxxxxx
 // Options: --out <folder>  --today YYYY-MM-DD  --fixtures (fake numbers, fixed date, tests/fixtures)
+// --video: two sheets for a recording instead. A-three-customers.xlsx (one layout, one customer
+// per mobile: due in 3 days, due today, overdue) and B-new-format.xlsx (other headings, one new
+// loan for the first mobile, due today, so the AI must match it and a message goes out).
 import * as XLSX from 'xlsx'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -143,6 +146,49 @@ const rowA = (p, i, paid = p.paid) => [
   p.loan
 ]
 const title = 'Shree Ganesh Auto Finance - EMI register (demo, made-up customers)'
+if (args.includes('--video')) {
+  write(
+    'A-three-customers.xlsx',
+    title,
+    headA,
+    people.slice(0, 3).map((p, i) => rowA(p, i)),
+    [7]
+  )
+  const [a] = people
+  write(
+    'B-new-format.xlsx',
+    null,
+    [
+      'Khata No.',
+      'Naam',
+      'Mob',
+      'Vahan Sankhya',
+      'Prakar',
+      'Masik Kisht',
+      'Avadhi',
+      'Kisht Shuru',
+      'Jama Kishte',
+      'Tippani'
+    ],
+    [
+      [
+        `SGF-${tag}-5`,
+        a.name,
+        a.mobile,
+        'MH12JK5005',
+        'Bike',
+        3000,
+        12,
+        serial(today),
+        0,
+        'Second loan'
+      ]
+    ],
+    [7]
+  )
+  console.log(`Video sheets for ${today} written to ${out}`)
+  process.exit(0)
+}
 write(
   '1-first-layout.xlsx',
   title,

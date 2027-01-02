@@ -10,7 +10,7 @@ import {
   rememberedMapping,
   type Sheet
 } from '../../src/main/services/import'
-import { aiMatch } from '../../src/main/services/aiMatch'
+import { aiMatch, geminiMatch } from '../../src/main/services/aiMatch'
 import { maskValue, readAnswer, userPrompt } from '../../src/core/aiMatch'
 import { missingRequired, type Mapping } from '../../src/core/columns'
 import { saveCompany } from '../../src/main/db/company'
@@ -166,6 +166,59 @@ describe('AI column matching', () => {
     const r = await aiMatch('k', sheet.headers, sheet.rows, fetchFn)
     expect(n).toBe(2)
     expect(r.fields).toContain('name')
+  })
+
+  it('calls Gemini with the key, tries the next model name and drops the schema when refused', async () => {
+    const sheet = load('1-first-layout.xlsx')
+    const sent: { url: string; headers: Record<string, string>; body: string }[] = []
+    const replies = [
+      new Response(JSON.stringify({ error: { message: 'model not found' } }), { status: 404 }),
+      new Response(JSON.stringify({ error: { message: 'Unknown name "responseJsonSchema"' } }), {
+        status: 400
+      }),
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              finishReason: 'STOP',
+              content: {
+                parts: [
+                  { text: 'thinking', thought: true },
+                  { text: '```json\n' + JSON.stringify(ANSWER_A) + '\n```' }
+                ]
+              }
+            }
+          ]
+        })
+      )
+    ]
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      sent.push({ url, headers: init.headers as Record<string, string>, body: String(init.body) })
+      return replies.shift()
+    }) as unknown as typeof fetch
+    const r = await geminiMatch('AIza-test', sheet.headers, sheet.rows, fetchFn)
+    expect(r.mapping.emisPaid).toBe(8)
+    expect(sent).toHaveLength(3)
+    expect(sent[0].url).toContain('gemini-3.8-flash:generateContent')
+    expect(sent[1].url).toContain('gemini-flash-latest:generateContent')
+    expect(sent[0].headers['x-goog-api-key']).toBe('AIza-test')
+    expect(JSON.parse(sent[1].body).generationConfig.responseJsonSchema).toBeDefined()
+    expect(JSON.parse(sent[2].body).generationConfig.responseJsonSchema).toBeUndefined()
+    for (const s of sent) expect(s.body).not.toContain('Asha')
+    const fail = (status: number, message: string): typeof fetch =>
+      (async () =>
+        new Response(JSON.stringify({ error: { message } }), { status })) as unknown as typeof fetch
+    const run = (f: typeof fetch): Promise<unknown> =>
+      geminiMatch('k', sheet.headers, sheet.rows, f)
+    await expect(run(fail(400, 'API key not valid. Please pass a valid API key.'))).rejects.toThrow(
+      /key was not accepted/
+    )
+    await expect(run(fail(429, 'Resource exhausted'))).rejects.toThrow(/free AI limit/)
+    const blocked = (async () =>
+      new Response(
+        JSON.stringify({ promptFeedback: { blockReason: 'OTHER' } })
+      )) as unknown as typeof fetch
+    await expect(run(blocked)).rejects.toThrow(/yourself/)
   })
 
   it('an imported demo sheet brings up its reminders that same afternoon (Simulate)', async () => {

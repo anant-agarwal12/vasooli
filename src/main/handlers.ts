@@ -112,7 +112,7 @@ export function makeHandlers(ctx: Context): Handlers {
       guessed: remembered ? [] : match.guessed,
       remembered: !!remembered,
       layout: remembered ? 'saved' : anySaved ? 'changed' : 'new',
-      aiKey: ctx.hasKey('anthropic'),
+      aiKey: ctx.hasKey('gemini') || ctx.hasKey('anthropic'),
       rowCount: sheet.rows.filter((r) => r.length).length
     }
   }
@@ -210,7 +210,11 @@ export function makeHandlers(ctx: Context): Handlers {
       audit(db, 'ai_match', `${result.fields.length} of ${s.headers.length} columns`)
       return result
     },
-    'layouts.list': () => ({ layouts: listLayouts(db), aiKey: ctx.hasKey('anthropic') }),
+    'layouts.list': () => ({
+      layouts: listLayouts(db),
+      gemini: ctx.hasKey('gemini'),
+      claude: ctx.hasKey('anthropic')
+    }),
     'layouts.forget': ({ id }) => {
       forgetLayout(db, id)
       ctx.changed()

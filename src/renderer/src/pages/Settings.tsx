@@ -201,12 +201,13 @@ function ExcelLayouts(): React.JSX.Element {
         your sheet changes, it is a new layout and the AI matches it again.
       </p>
       <div className="grid">
-        <KeyBox name="anthropic" label="AI key (Claude API key)" saved={data.aiKey} />
+        <KeyBox name="gemini" label="AI key (Gemini API key)" saved={data.gemini} />
+        <KeyBox name="anthropic" label="Or a Claude API key" saved={data.claude} />
       </div>
       <p className="muted small">
-        Get a key in the Claude Console (platform.claude.com), under API keys. The account needs
-        some credit. Only the column headings and the shape of a few values are sent, never names,
-        mobiles or amounts.
+        Get a free Gemini key in Google AI Studio (aistudio.google.com), under Get API key. If both
+        keys are saved, Gemini is used. Only the column headings and the shape of a few values are
+        sent, never names, mobiles or amounts.
       </p>
       <h3>Saved layouts</h3>
       {data.layouts.length === 0 ? (

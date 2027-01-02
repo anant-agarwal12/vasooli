@@ -6,7 +6,7 @@ import { useLoad } from '../util'
 import type { SendingSetup as Setup } from '../../../shared/schemas'
 
 export function KeyBox(props: {
-  name: 'fast2sms' | 'meta' | 'anthropic'
+  name: 'fast2sms' | 'meta' | 'anthropic' | 'gemini'
   label: string
   saved: boolean
 }): React.JSX.Element {

@@ -105,3 +105,106 @@ export async function aiMatch(
   }
   return readAnswer(json, headers, rows)
 }
+
+// Gemini, the default: a free key from Google AI Studio works. Same prompt, same answer check.
+const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models'
+export const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-flash-latest']
+
+function geminiUrl(model: string): string {
+  const o = process.env.VASOOLI_GEMINI_URL
+  const base = o && o.startsWith('http://127.0.0.1:') ? o : GEMINI
+  return `${base}/${model}:generateContent`
+}
+
+type GeminiReply = {
+  candidates?: {
+    finishReason?: string
+    content?: { parts?: { text?: string; thought?: boolean }[] }
+  }[]
+  promptFeedback?: { blockReason?: string }
+  error?: { message?: string; status?: string }
+}
+
+export async function geminiMatch(
+  key: string,
+  headers: string[],
+  rows: unknown[][],
+  fetchFn: typeof fetch = fetch
+): Promise<{ mapping: Mapping; fields: FieldKey[] }> {
+  if (headingsLookLikeData(headers)) {
+    throw new Error(
+      'The headings row holds a mobile or vehicle number. Choose the row with the headings first.'
+    )
+  }
+  const text = `${SYSTEM}\n\n${userPrompt(headers, rows)}\nAnswer only with JSON like {"matches":[{"field":"name","column":0}]}.`
+  let models = GEMINI_MODELS
+  let schema = true
+  let res: Response
+  let reply: GeminiReply
+  for (;;) {
+    try {
+      res = await fetchFn(geminiUrl(models[0]), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            ...(schema ? { responseJsonSchema: ANSWER_SCHEMA } : {})
+          }
+        }),
+        signal: AbortSignal.timeout(120_000)
+      })
+      reply = (await res.json().catch(() => ({}))) as GeminiReply
+    } catch (e) {
+      if (e instanceof Error && e.name === 'TimeoutError') {
+        throw new Error('The AI took too long. Please try again.', { cause: e })
+      }
+      throw new Error('Could not reach the AI. Check the internet connection and try again.', {
+        cause: e
+      })
+    }
+    const msg = reply.error?.message ?? ''
+    // Model renamed or retired: try the next name.
+    if (res.status === 404 && models.length > 1) {
+      models = models.slice(1)
+      continue
+    }
+    // Older API without the JSON Schema field: ask again, the answer is still checked.
+    if (res.status === 400 && schema && /schema|unknown name|invalid json payload/i.test(msg)) {
+      schema = false
+      continue
+    }
+    break
+  }
+
+  if (!res.ok) {
+    const msg = reply.error?.message ?? ''
+    if (/api key/i.test(msg) || res.status === 401 || res.status === 403) {
+      throw new Error('The AI key was not accepted. Check it in Settings.')
+    }
+    if (res.status === 429) {
+      throw new Error('The free AI limit is used up for now. Please try again in a minute.')
+    }
+    if (res.status >= 500)
+      throw new Error('The AI is busy right now. Please try again in a minute.')
+    throw new Error(`The AI could not match the columns (${res.status}: ${short(msg)})`)
+  }
+  const cand = reply.candidates?.[0]
+  if (reply.promptFeedback?.blockReason || cand?.finishReason === 'SAFETY') {
+    throw new Error('The AI would not read this sheet. Please match the columns yourself.')
+  }
+  const out = (cand?.content?.parts ?? [])
+    .filter((p) => !p.thought)
+    .map((p) => p.text ?? '')
+    .join('')
+    .trim()
+    .replace(/^```(?:json)?\s*|\s*```$/g, '')
+  let json: unknown
+  try {
+    json = JSON.parse(out)
+  } catch {
+    throw new Error('The AI answer was not usable. Please try again.')
+  }
+  return readAnswer(json, headers, rows)
+}

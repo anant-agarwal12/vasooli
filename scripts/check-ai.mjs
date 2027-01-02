@@ -1,4 +1,4 @@
-// End-to-end check of AI column matching, with a fake Claude server on this PC.
+// End-to-end check of AI column matching, with a fake Gemini server on this PC.
 // Runs Vasooli as a website on a throwaway data folder, in Simulate mode. Nothing is sent
 // anywhere: the AI address points at the fake server and no real key is used.
 // Run after a build: node scripts/check-ai.mjs [folder for screenshots]
@@ -14,7 +14,7 @@ const shots = process.argv[2] ?? tmpdir()
 const sheets = mkdtempSync(join(tmpdir(), 'vasooli-demo-'))
 execFileSync(process.execPath, ['scripts/make-demo.mjs', '--out', sheets])
 
-// The fake Claude: matches by heading, like a good answer would, and keeps what it was sent.
+// The fake Gemini: matches by heading, like a good answer would, and keeps what it was sent.
 const FIELD = {
   Grahak: 'name',
   Naam: 'name',
@@ -41,8 +41,8 @@ const ai = createServer((req, res) => {
   let body = ''
   req.on('data', (c) => (body += c))
   req.on('end', () => {
-    calls.push({ key: req.headers['x-api-key'], body })
-    const prompt = JSON.parse(body).messages[0].content
+    calls.push({ key: req.headers['x-goog-api-key'], body })
+    const prompt = JSON.parse(body).contents[0].parts[0].text
     const columns = JSON.parse(prompt.split('Sheet columns:\n')[1].split('\n\n')[0])
     const matches = columns
       .filter((c) => FIELD[c.heading])
@@ -50,14 +50,15 @@ const ai = createServer((req, res) => {
     res.setHeader('content-type', 'application/json')
     res.end(
       JSON.stringify({
-        stop_reason: 'end_turn',
-        content: [{ type: 'text', text: JSON.stringify({ matches }) }]
+        candidates: [
+          { finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ matches }) }] } }
+        ]
       })
     )
   })
 })
 await new Promise((r) => ai.listen(0, '127.0.0.1', r))
-const aiUrl = `http://127.0.0.1:${ai.address().port}/v1/messages`
+const aiUrl = `http://127.0.0.1:${ai.address().port}/v1beta/models`
 
 const data = mkdtempSync(join(tmpdir(), 'vasooli-ai-'))
 const port = 5298
@@ -67,7 +68,7 @@ const app = spawn(electronPath, ['.', '--web', '--hidden'], {
     ...process.env,
     VASOOLI_USER_DATA: data,
     VASOOLI_PORT: String(port),
-    VASOOLI_AI_URL: aiUrl
+    VASOOLI_GEMINI_URL: aiUrl
   },
   stdio: 'ignore'
 })
@@ -121,8 +122,8 @@ const importAll = async () => {
 await open('1-first-layout.xlsx')
 await page.getByText('This is a new Excel layout.').waitFor()
 await page.getByRole('button', { name: 'Settings, Excel layouts' }).click()
-await page.getByLabel('AI key (Claude API key)').fill('sk-ant-fake-key-for-the-check')
-await page.getByRole('button', { name: 'Save key' }).click()
+await page.getByLabel('AI key (Gemini API key)').fill('AIza-fake-key-for-the-check')
+await page.getByRole('button', { name: 'Save key' }).first().click()
 await page.getByText('Key saved').waitFor()
 console.log('key saved in Settings, Excel layouts: true')
 
@@ -173,7 +174,7 @@ const leaked = ['Asha', 'Demo', '9000000001', 'MH12AB1001', 'SGF-'].filter((s) =
 console.log('nothing private sent to the AI:', leaked.length === 0, leaked)
 console.log(
   'key reached the AI server:',
-  calls.every((c) => c.key === 'sk-ant-fake-key-for-the-check')
+  calls.every((c) => c.key === 'AIza-fake-key-for-the-check')
 )
 await browser.close()
 app.kill()

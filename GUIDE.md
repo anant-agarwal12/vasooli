@@ -50,10 +50,12 @@ In the project folder, run `npm install` once, then `npm run web`. Your browser 
 
 # For the owner: the AI key for Excel layouts
 
-1. Make an account in the Claude Console (platform.claude.com), add a little credit, and create an API key.
-2. In **Settings, Excel layouts**, paste it in **AI key** and press **Save key**.
+1. Open Google AI Studio (aistudio.google.com), sign in and press **Get API key**. The free key is enough.
+2. In **Settings, Excel layouts**, paste it in **AI key (Gemini API key)** and press **Save key**.
 
-One match costs a few rupees and happens once per layout. The app uses Claude Opus 5.6, which needs the Console account's normal 30-day data retention (not zero data retention).
+A match happens once per layout. On Google's free plan, what is sent may be used to improve Google's products; only headings and masked value shapes are sent. A Claude API key (platform.claude.com) can be saved instead; if both are saved, Gemini is used. Claude Opus 5.6 needs the Console account's normal 30-day data retention.
+
+For a demo video with your own phones, `node scripts/make-demo.mjs <up to 3 mobiles> --video` writes two sheets to `Documents\Vasooli demo`: one layout with a customer per mobile (due in 3 days, due today, overdue), and a second layout with a new loan for the first mobile, due today.
 
 To try it with made-up customers, run `node scripts/make-demo.mjs` followed by your own mobile numbers, for example `node scripts/make-demo.mjs 98xxxxxxxx 97xxxxxxxx`. Three sheets appear in `Documents\Vasooli demo`: a first layout, the same layout a month later, and a changed layout. Their dates are set from today, so one EMI is due in 3 days, one is due today, and one customer is two EMIs behind.
 

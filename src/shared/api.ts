@@ -104,7 +104,7 @@ export const inputs = {
   'sending.getSetup': z.void(),
   'sending.saveSetup': sendingSetupSchema,
   'sending.saveKey': z.object({
-    name: z.enum(['fast2sms', 'meta', 'anthropic']),
+    name: z.enum(['fast2sms', 'meta', 'anthropic', 'gemini']),
     value: z.string().trim().max(1000, 'Key: too long')
   }),
   'sending.test': z.object({
@@ -157,7 +157,7 @@ export type ApiOutputs = {
   'import.aiMatch': { mapping: Partial<Record<string, number | null>>; fields: string[] }
   'import.preview': ImportPreview
   'import.confirm': ImportPreview
-  'layouts.list': { layouts: SavedLayout[]; aiKey: boolean }
+  'layouts.list': { layouts: SavedLayout[]; gemini: boolean; claude: boolean }
   'layouts.forget': void
   'import.saveRejected': boolean
   'import.blankSheet': boolean

@@ -13,7 +13,7 @@ import { getMode, pausedReason, recoverOnStart, type SchedulerDeps } from './ser
 import { pickSender, senderById, type SenderContext } from './senders/pick'
 import { getSendingSetup } from './db/sendingSetup'
 import { readKey, saveKey } from './secrets'
-import { aiMatch } from './services/aiMatch'
+import { aiMatch, geminiMatch } from './services/aiMatch'
 import { backupNow, checkBackup, dailyBackup, listBackups, safeBackupName } from './services/backup'
 import { indiaDate } from '../core/dates'
 
@@ -225,6 +225,8 @@ function start(): void {
       saveKey: (name, value) => saveKey(db, name, value),
       hasKey: (name) => !!readKey(db, name),
       aiMatch: (headers, rows) => {
+        const gemini = readKey(db, 'gemini')
+        if (gemini) return geminiMatch(gemini, headers, rows)
         const key = readKey(db, 'anthropic')
         if (!key) throw new Error('Save the AI key first, in Settings, Excel layouts.')
         return aiMatch(key, headers, rows)
